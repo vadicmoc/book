@@ -843,6 +843,15 @@ function SWEP:IsDamageableEntity(ent)
     if ent.Health and ent:Health() <= 0 then return false end
 
     if ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() then return true end
+
+    -- Resource entities from the Book Dota gamemode do not use GetTeamId().
+    -- They still have their own Health/OnTakeDamage logic and must be valid
+    -- targets for the shared melee pipeline (including shovel and artifacts).
+    local class = ent:GetClass()
+    if class == "book_dota_tree" or class == "book_dota_rock" then
+        return true
+    end
+
     if ent.GetTeamId and ent:GetTeamId() then return true end
 
     return false
