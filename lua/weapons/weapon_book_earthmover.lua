@@ -138,8 +138,15 @@ ApplyBookEffect(ply, "earthcd", "Earthmover Cooldown", 1.5, Color(46, 127, 46,25
 ply.BookSpeed = {
     EndTime = CurTime() + speedDuration
 }
-ply:SetWalkSpeed(ply:GetWalkSpeed() * speedMultiplier)
-ply:SetRunSpeed(ply:GetRunSpeed() * speedMultiplier)
+
+if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+    ply.BookSpeedUsesDotaSpeed = true
+    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_earthmover", speedMultiplier)
+else
+    ply.BookSpeedUsesDotaSpeed = false
+    ply:SetWalkSpeed(ply:GetWalkSpeed() * speedMultiplier)
+    ply:SetRunSpeed(ply:GetRunSpeed() * speedMultiplier)
+end
 
 local pushRadius = 300
 local pushForce = 400
@@ -155,8 +162,15 @@ end
 timer.Simple(speedDuration, function()
     if not IsValid(ply) then return end
 
-    ply:SetWalkSpeed(ply:GetWalkSpeed() / speedMultiplier)
-    ply:SetRunSpeed(ply:GetRunSpeed() / speedMultiplier)
+    if ply.BookSpeedUsesDotaSpeed then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+            EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_earthmover", nil)
+        end
+    else
+        ply:SetWalkSpeed(ply:GetWalkSpeed() / speedMultiplier)
+        ply:SetRunSpeed(ply:GetRunSpeed() / speedMultiplier)
+    end
+    ply.BookSpeedUsesDotaSpeed = nil
     ply.BookSpeed = nil
     RemoveBookEffect(ply, "earth3")
 end)
