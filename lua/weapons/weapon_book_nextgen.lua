@@ -1267,8 +1267,8 @@ if SERVER then
                     reflectInfo:SetAttacker(target)
                     reflectInfo:SetInflictor(wep)
                     reflectInfo:SetDamageType(DMG_SHOCK)
-                    if LOTB_SetDamageType then LOTB_SetDamageType(reflectInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
-                    reflectInfo:SetDamageCustom(1)
+                    -- Keep this marker outside the two bits reserved for the damage type.
+                    reflectInfo:SetDamageCustom(4)
                     if LOTB_SetDamageType then LOTB_SetDamageType(reflectInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                     reflectInfo:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(reflectInfo)
