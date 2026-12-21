@@ -132,6 +132,7 @@ function SWEP:DoScytheSlash(damage, range, dot, launch)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamageForce(dir * 1200)
 for с = 1, 4 do
                     timer.Simple(с * 0.03, function()
@@ -411,6 +412,7 @@ function SWEP:StartBladeStorm()
 
             dmg:SetDamage(self.UltDamage)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
 
