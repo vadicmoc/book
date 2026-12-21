@@ -124,6 +124,7 @@ function SWEP:DoSimpleSlash()
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamageForce(dir * 600)
 for с = 1, 4 do
                     timer.Simple(с * 0.03, function()
