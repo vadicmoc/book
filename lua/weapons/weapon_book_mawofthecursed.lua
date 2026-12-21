@@ -255,6 +255,7 @@ self.S1 = 0
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamageForce(dir * (800 + actualDamage * 10))
 for с = 1, 8 do
                     timer.Simple(с * 0.016, function()
@@ -410,6 +411,7 @@ end
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_DIRECT)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
 
         ent:TakeDamageInfo(dmg)
 			if mode == 2 then
@@ -530,6 +532,7 @@ for _, ent in ipairs(entities) do
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_SLASH)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
     dmg:SetDamageForce(dir * 500)
 	for с = 1, 8 do
                     timer.Simple(с * 0.016, function()
@@ -598,6 +601,7 @@ ply:SetAnimation(PLAYER_ATTACK1)
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_GENERIC)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(dmg)
 				AddDirectFrostStack(ent,24)
 	ed = EffectData()
@@ -656,6 +660,7 @@ ply:SetAnimation(PLAYER_ATTACK1)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(Vector(0,0,1000)) 
 			for с = 1, 8 do
                     timer.Simple(с * 0.016, function()
@@ -698,6 +703,7 @@ end
                     d:SetAttacker(ply)
                     d:SetInflictor(self)
                     d:SetDamageType(DMG_GENERIC)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                     ent:TakeDamageInfo(d)
 					 			ed = EffectData()
                         ed:SetOrigin(ent:GetPos() + Vector(0,0,50))
