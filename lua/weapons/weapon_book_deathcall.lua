@@ -161,7 +161,7 @@ hook.Add("OnNPCKilled", "MarkedDoomNPCDeath_"..target:EntIndex(), function(npc, 
     if not IsValid(ply) then return end
     if not target.MarkedDamageTaken or target.MarkedDamageGiven then return end
 
-    ply:TakeDamage(target.MarkedDamageTaken * REFLECT_DAMAGE)
+    ApplyDeathCallBacklash(ply, target.MarkedDamageTaken * REFLECT_DAMAGE, target, target)
     target.MarkedDamageGiven = true
 	RemoveBookEffect(ply, "deathcall")
 	
