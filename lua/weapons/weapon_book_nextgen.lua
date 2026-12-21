@@ -1107,6 +1107,22 @@ function SWEP:SecondaryAttack()
 
     if SERVER then
         ply:EmitSound("buttons/button14.wav", 70, 110)
+
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+            self._BountySpeedToken = (self._BountySpeedToken or 0) + 1
+            local token = self._BountySpeedToken
+            self._BountyDotaSpeedActive = true
+            EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_nextgen_bounty", 1.35)
+
+            timer.Create("BookNextGenSpeed_" .. ply:SteamID64(), 6, 1, function()
+                if IsValid(ply) and EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_nextgen_bounty", nil)
+                end
+                if IsValid(self) and self._BountySpeedToken == token then
+                    self._BountyDotaSpeedActive = false
+                end
+            end)
+        end
     end
 
     if ApplyBookEffect then
@@ -1141,20 +1157,24 @@ function SWEP:Think()
             end
         end
 
-        if self:GetBountyUpgrade4() == 1 then
-            if self.BountyOriginalWalkSpeed == nil then
-                self.BountyOriginalWalkSpeed = ply:GetWalkSpeed()
-            end
-            if self.BountyOriginalRunSpeed == nil then
-                self.BountyOriginalRunSpeed = ply:GetRunSpeed()
-            end
+        if self:GetBountyUpgrade4() == 1 and SERVER then
+            -- Dota mode applies the temporary multiplier through its shared speed system.
+            -- The timer created by SecondaryAttack removes it even after weapon switching.
+            if not (EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier) then
+                if self.BountyOriginalWalkSpeed == nil then
+                    self.BountyOriginalWalkSpeed = ply:GetWalkSpeed()
+                end
+                if self.BountyOriginalRunSpeed == nil then
+                    self.BountyOriginalRunSpeed = ply:GetRunSpeed()
+                end
 
-            if ct < (self.BountySpeedBoostEnd or 0) then
-                ply:SetWalkSpeed(self.BountyOriginalWalkSpeed * 1.35)
-                ply:SetRunSpeed(self.BountyOriginalRunSpeed * 1.35)
-            else
-                ply:SetWalkSpeed(self.BountyOriginalWalkSpeed)
-                ply:SetRunSpeed(self.BountyOriginalRunSpeed)
+                if ct < (self.BountySpeedBoostEnd or 0) then
+                    ply:SetWalkSpeed(self.BountyOriginalWalkSpeed * 1.35)
+                    ply:SetRunSpeed(self.BountyOriginalRunSpeed * 1.35)
+                else
+                    ply:SetWalkSpeed(self.BountyOriginalWalkSpeed)
+                    ply:SetRunSpeed(self.BountyOriginalRunSpeed)
+                end
             end
         end
     end
