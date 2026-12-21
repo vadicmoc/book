@@ -585,6 +585,7 @@ hook.Add("EntityTakeDamage","BannerHammer_Reflect",function(ent,dmg)
     dmginfo:SetInflictor(ent)
 
     dmginfo:SetDamageType(DMG_GENERIC + DMG_DISSOLVE)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
 
     attacker:TakeDamageInfo(dmginfo)
 
