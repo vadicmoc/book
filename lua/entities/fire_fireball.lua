@@ -187,6 +187,7 @@ function ENT:Explode()
 
         -- Ignite только для живых
         if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
+            if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 2) end
             ent:Ignite(2, 0)
         end
 
