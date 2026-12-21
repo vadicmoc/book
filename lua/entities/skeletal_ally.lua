@@ -97,7 +97,13 @@ function ENT:Think()
                     
                     if entTeam and entTeam == myTeam then continue end
                     
-                    target:TakeDamage(self.SkeletonDamage, self, self.SkeletonOwner)
+                    local dmg = DamageInfo()
+                    dmg:SetDamage(self.SkeletonDamage)
+                    dmg:SetAttacker(IsValid(self.SkeletonOwner) and self.SkeletonOwner or self)
+                    dmg:SetInflictor(self)
+                    dmg:SetDamageType(DMG_SLASH)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
+                    target:TakeDamageInfo(dmg)
                 elseif target.TakeCustomDamage then
                     -- Если это постройка и у неё нет команды в GetTeamId, 
                     -- проверяем через метод (например thaum_tower)
