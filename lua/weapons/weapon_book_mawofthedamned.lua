@@ -865,8 +865,12 @@ if SERVER then
         local wep = ply:GetActiveWeapon()
         if not IsValid(wep) or wep:GetClass() ~= "weapon_book_mawofthedamned" then
             if ply.FrostmourneSpeedBoostApplied then
-                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
-                ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", nil)
+                else
+                    ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
+                    ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                end
                 ply:SetJumpPower(ply.FrostmourneOriginalJump or ply:GetJumpPower())
                 ply.FrostmourneSpeedBoostApplied = false
             end
@@ -881,16 +885,25 @@ if SERVER then
                 ply.FrostmourneOriginalRun = ply:GetRunSpeed()
                 ply.FrostmourneOriginalJump = ply:GetJumpPower()
 
-                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk * 1.15)
-                ply:SetRunSpeed(ply.FrostmourneOriginalRun * 1.15)
+                if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    -- +15% becomes +7.5% in Dota mode.
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", 1.15)
+                else
+                    ply:SetWalkSpeed(ply.FrostmourneOriginalWalk * 1.15)
+                    ply:SetRunSpeed(ply.FrostmourneOriginalRun * 1.15)
+                end
                 ply:SetJumpPower(ply.FrostmourneOriginalJump * 1.15)
 
                 ply.FrostmourneSpeedBoostApplied = true
             end
         else
             if ply.FrostmourneSpeedBoostApplied then
-                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
-                ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", nil)
+                else
+                    ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
+                    ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                end
                 ply:SetJumpPower(ply.FrostmourneOriginalJump or ply:GetJumpPower())
                 ply.FrostmourneSpeedBoostApplied = false
             end
@@ -899,8 +912,12 @@ if SERVER then
 
     hook.Add("PlayerSwitchWeapon", "FrostmourneSpeedResetOnSwitch", function(ply, oldWep, newWep)
         if ply.FrostmourneSpeedBoostApplied then
-            ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
-            ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+            if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", nil)
+            else
+                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
+                ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+            end
             ply:SetJumpPower(ply.FrostmourneOriginalJump or ply:GetJumpPower())
             ply.FrostmourneSpeedBoostApplied = false
         end
