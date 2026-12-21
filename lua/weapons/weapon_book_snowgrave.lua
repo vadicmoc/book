@@ -99,6 +99,7 @@ function SWEP:PrimaryAttack()
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_DISSOLVE)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
 
                 local hpBefore = ent:Health()
 
