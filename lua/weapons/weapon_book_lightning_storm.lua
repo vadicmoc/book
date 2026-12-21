@@ -144,11 +144,13 @@ end
     local stacks = ply.LightningSpeedStacks
 
     local bonus = stacks * 500
-    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
-        EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", bonus)
-    else
-        ply:SetWalkSpeed(200 + bonus)
-        ply:SetRunSpeed(400 + bonus)
+    if SERVER then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+            EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", bonus)
+        else
+            ply:SetWalkSpeed(200 + bonus)
+            ply:SetRunSpeed(400 + bonus)
+        end
     end
 
 
@@ -173,15 +175,17 @@ end
         local s = ply.LightningSpeedStacks
         local newBonus = s * 500
 
-        if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
-            if s > 0 then
-                EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", newBonus)
+        if SERVER then
+            if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+                if s > 0 then
+                    EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", newBonus)
+                else
+                    EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", nil)
+                end
             else
-                EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", nil)
+                ply:SetWalkSpeed(200 + newBonus)
+                ply:SetRunSpeed(400 + newBonus)
             end
-        else
-            ply:SetWalkSpeed(200 + newBonus)
-            ply:SetRunSpeed(400 + newBonus)
         end
     end)
 end
