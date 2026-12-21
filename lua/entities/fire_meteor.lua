@@ -171,6 +171,7 @@ function ENT:Explode()
         ent:TakeDamageInfo(dmg)
 
         if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
+            if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 5) end
             ent:Ignite(5, 0)
         end
 
