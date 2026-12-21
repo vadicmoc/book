@@ -65,6 +65,7 @@ local function ExplodeBall(ball)
     dmginfo:SetInflictor(ball) 
     dmginfo:SetDamage(40)
     dmginfo:SetDamageType(DMG_BLAST)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
 
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply:Alive() then continue end
