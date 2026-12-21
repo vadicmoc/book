@@ -93,7 +93,7 @@ end
 
         -- In Book Dota, route the flat bonus through its shared speed system.
         -- Outside that gamemode, preserve the original direct speed behavior.
-        if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+        if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
             effect.UsesDotaSpeed = true
             EQUIPMENT.SetExternalSpeedBonus(ply, "book_haste", self.SpeedBonus)
         else
@@ -126,7 +126,7 @@ end
 
             if CurTime() >= ply.BookSpeedEffect.EndTime then
                 if ply.BookSpeedEffect.UsesDotaSpeed then
-                    if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+                    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
                         EQUIPMENT.SetExternalSpeedBonus(ply, "book_haste", nil)
                     end
                 else
