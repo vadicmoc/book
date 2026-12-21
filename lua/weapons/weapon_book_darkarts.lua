@@ -278,11 +278,16 @@ function SWEP:ActivateGhost()
     ply:SetCustomCollisionCheck(true)
     ply.GhostVictims = {}
     ply.GhostTrailPoints = {}
-    ply.GhostOldWalk = ply:GetWalkSpeed()
-    ply.GhostOldRun  = ply:GetRunSpeed()
-
-    ply:SetWalkSpeed(ply.GhostOldWalk * self.GhostSpeedMult)
-    ply:SetRunSpeed(ply.GhostOldRun * self.GhostSpeedMult)
+    if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+        ply.GhostUsesDotaSpeed = true
+        EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_darkarts_ghost", self.GhostSpeedMult)
+    else
+        ply.GhostUsesDotaSpeed = false
+        ply.GhostOldWalk = ply:GetWalkSpeed()
+        ply.GhostOldRun  = ply:GetRunSpeed()
+        ply:SetWalkSpeed(ply.GhostOldWalk * self.GhostSpeedMult)
+        ply:SetRunSpeed(ply.GhostOldRun * self.GhostSpeedMult)
+    end
 
     ply:EmitSound("doors/drawbridge_stop1.wav", 100, 80)
     ApplyBookEffect(ply, "darkartscd", "Dark Arts Cooldown", 9, Color(70,70,70,255))
@@ -340,8 +345,15 @@ function SWEP:DeactivateGhost(returnToStart)
     ply:SetMaterial("")
     RemoveBookEffect(ply,"darkarts")
     ply:EmitSound("ambient/levels/labs/teleport_postblast_thunder1.wav", 75, 200)
-    ply:SetWalkSpeed(ply:GetWalkSpeed() / 2)
-    ply:SetRunSpeed(ply:GetRunSpeed() / 2)
+    if ply.GhostUsesDotaSpeed then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+            EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_darkarts_ghost", nil)
+        end
+    else
+        ply:SetWalkSpeed(ply:GetWalkSpeed() / 2)
+        ply:SetRunSpeed(ply:GetRunSpeed() / 2)
+    end
+    ply.GhostUsesDotaSpeed = nil
 
     if SERVER then
         local radius = 200
