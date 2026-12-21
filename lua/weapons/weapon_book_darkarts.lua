@@ -134,7 +134,7 @@ function SWEP:DoSimpleSlash()
             if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(dir * 600)
             dmg:SetDamagePosition(tr.HitPos)
-            dmg:SetDamageCustom(666001)
+            dmg:SetDamageCustom(666000)
             if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end   -- метка для GhostMark_DamageBoost
             ent:TakeDamageInfo(dmg)
         end
@@ -495,7 +495,7 @@ hook.Add("EntityTakeDamage", "GhostMark_DamageBoost", function(target, dmginfo)
         return
     end
 
-    if dmginfo:GetDamageCustom() ~= 666001 then
+    if bit.band(dmginfo:GetDamageCustom() or 0, bit.bnot(3)) ~= 666000 then
         return
     end
 
