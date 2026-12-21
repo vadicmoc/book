@@ -1269,6 +1269,7 @@ if SERVER then
                     reflectInfo:SetDamageType(DMG_SHOCK)
                     if LOTB_SetDamageType then LOTB_SetDamageType(reflectInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                     reflectInfo:SetDamageCustom(1)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(reflectInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                     reflectInfo:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(reflectInfo)
                 end
