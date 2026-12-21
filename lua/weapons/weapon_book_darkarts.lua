@@ -404,7 +404,16 @@ function SWEP:DeactivateGhost(returnToStart)
         net.WriteUInt(chainCount, 5)
 
         for i = 1, chainCount do
-            net.WriteVector(chainPoints[i])
+            local chainPoint = chainPoints[i]
+            local target = istable(chainPoint) and chainPoint.ent or nil
+            local fallbackPos = istable(chainPoint) and chainPoint.pos or chainPoint
+
+            -- Freeze the last known target positions for the break animation.
+            if IsValid(target) then
+                fallbackPos = target:WorldSpaceCenter()
+            end
+
+            net.WriteVector(fallbackPos)
         end
 
         net.Broadcast()
@@ -430,8 +439,17 @@ if CLIENT then
         if count > 16 then return end
 
         local points = {}
-        for i = 1, count do
-            points[i] = net.ReadVector()
+        if breaking then
+            for i = 1, count do
+                points[i] = net.ReadVector()
+            end
+        else
+            for i = 1, count do
+                points[i] = {
+                    ent = net.ReadEntity(),
+                    pos = net.ReadVector()
+                }
+            end
         end
 
         if not IsValid(ply) then return end
@@ -508,9 +526,19 @@ if CLIENT then
 
             if #points < 2 then continue end
 
-            for segmentIndex = 1, #points - 1 do
-                local startPos = points[segmentIndex]
-                local endPos = points[segmentIndex + 1]
+            local livePoints = {}
+            for i = 1, #points do
+                local point = points[i]
+                if IsValid(point.ent) then
+                    livePoints[i] = point.ent:WorldSpaceCenter()
+                else
+                    livePoints[i] = point.pos
+                end
+            end
+
+            for segmentIndex = 1, #livePoints - 1 do
+                local startPos = livePoints[segmentIndex]
+                local endPos = livePoints[segmentIndex + 1]
                 local delta = endPos - startPos
                 local length = delta:Length()
                 if length < 2 then continue end
@@ -667,11 +695,16 @@ function SWEP:Think()
                 ply.GhostChainPoints = ply.GhostChainPoints or {}
                 local chainPoints = ply.GhostChainPoints
                 local previousPoint = chainPoints[#chainPoints]
+                local previousPos = istable(previousPoint) and previousPoint.pos or previousPoint
 
-                -- Use the position captured before damage, since lethal damage may remove the entity.
+                -- Keep the target entity as an anchor so the chain follows it.
+                -- The captured position is retained as a fallback if it is removed.
                 if ghostChainPoint and #chainPoints < 16
-                    and (not previousPoint or previousPoint:DistToSqr(ghostChainPoint) > 256) then
-                    chainPoints[#chainPoints + 1] = ghostChainPoint
+                    and (not previousPos or previousPos:DistToSqr(ghostChainPoint) > 256) then
+                    chainPoints[#chainPoints + 1] = {
+                        ent = ent,
+                        pos = ghostChainPoint
+                    }
 
                     -- Stream the updated chain to every client immediately.
                     -- Clients draw it persistently until Shadow Form ends.
@@ -681,7 +714,9 @@ function SWEP:Think()
                     net.WriteUInt(#chainPoints, 5)
 
                     for i = 1, #chainPoints do
-                        net.WriteVector(chainPoints[i])
+                        local chainPoint = chainPoints[i]
+                        net.WriteEntity(IsValid(chainPoint.ent) and chainPoint.ent or NULL)
+                        net.WriteVector(chainPoint.pos)
                     end
 
                     net.Broadcast()
