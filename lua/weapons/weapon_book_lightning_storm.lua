@@ -144,8 +144,12 @@ end
     local stacks = ply.LightningSpeedStacks
 
     local bonus = stacks * 500
-    ply:SetWalkSpeed(200 + bonus)
-    ply:SetRunSpeed(400 + bonus)
+    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+        EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", bonus)
+    else
+        ply:SetWalkSpeed(200 + bonus)
+        ply:SetRunSpeed(400 + bonus)
+    end
 
 
     local effectID = "lightning_speed_stack_" .. CurTime() .. "_" .. math.random(1, 9999)
@@ -169,8 +173,16 @@ end
         local s = ply.LightningSpeedStacks
         local newBonus = s * 500
 
-        ply:SetWalkSpeed(200 + newBonus)
-        ply:SetRunSpeed(400 + newBonus)
+        if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+            if s > 0 then
+                EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", newBonus)
+            else
+                EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", nil)
+            end
+        else
+            ply:SetWalkSpeed(200 + newBonus)
+            ply:SetRunSpeed(400 + newBonus)
+        end
     end)
 end
 function SWEP:LightningStormAttack()
