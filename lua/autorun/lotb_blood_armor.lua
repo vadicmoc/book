@@ -454,22 +454,19 @@ if CLIENT then
 
         if fillW > 8 then
 
-            surface.SetDrawColor(235, 55, 55, 100)
-
-            for i = 1, 5 do
-
-                local markX =
-                    x + math.random(5, math.max(6, math.floor(fillW - 5)))
-
-                local markH = math.random(2, 7)
-
-                surface.DrawRect(
-                    markX,
-                    armorY + barH - markH - 3,
-                    math.random(1, 2),
-                    markH
-                )
-
+            -- Неровные "пузырьковые" прожилки внутри заполненной части.
+            -- Позиции меняются плавно, но не мерцают случайным образом каждый кадр.
+            local t = CurTime()
+            for i = 1, 7 do
+                local seed = i * 17.31
+                local markX = x + 5 + ((i * 37 + math.sin(t * 0.7 + seed) * 5) % math.max(fillW - 8, 1))
+                local markY = armorY + 4 + math.abs(math.sin(t * 0.45 + seed)) * 8
+                local markH = 3 + math.abs(math.cos(t * 0.8 + seed)) * 5
+                surface.SetDrawColor(235, 75, 75, 65 + math.abs(math.sin(t + seed)) * 45)
+                surface.DrawRect(markX, markY, 1 + (i % 2), markH)
+                if i % 2 == 0 then
+                    surface.DrawRect(markX + 3, markY + 2, 2, 1)
+                end
             end
 
         end
@@ -520,28 +517,32 @@ if CLIENT then
         -- BLOOD ARMOR LABEL
         ----------------------------------------------------------------
 
-        draw.SimpleText(
+        draw.SimpleTextOutlined(
             "BLOOD ARMOR",
             "BloodArmor_Label",
             x + 9,
             armorY - 9,
             Color(190, 65, 65, 230),
             TEXT_ALIGN_LEFT,
-            TEXT_ALIGN_CENTER
+            TEXT_ALIGN_CENTER,
+            1,
+            Color(0, 0, 0, 255)
         )
 
         ----------------------------------------------------------------
         -- ARMOR VALUE
         ----------------------------------------------------------------
 
-        draw.SimpleText(
+        draw.SimpleTextOutlined(
             math.ceil(armor) .. " / " .. maxArmor,
             "BloodArmor_HUD",
             x + barW / 2,
             armorY + barH / 2 + 1,
             Color(245, 215, 215, 255),
             TEXT_ALIGN_CENTER,
-            TEXT_ALIGN_CENTER
+            TEXT_ALIGN_CENTER,
+            1,
+            Color(0, 0, 0, 255)
         )
 
         ----------------------------------------------------------------
