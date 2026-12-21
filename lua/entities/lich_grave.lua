@@ -73,6 +73,7 @@ function ENT:Think()
                 dmg:SetAttacker(owner)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_DISSOLVE)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
 
                 ent:TakeDamageInfo(dmg)
 ent:EmitSound("buttons/combine_button2.wav",100,70)
