@@ -337,13 +337,14 @@ if CLIENT then
         local armor = ply:GetNWFloat("BloodArmor", 0)
         local leech = ply:GetNWFloat("BloodLeech", 0)
 
-        -- Ничего не рисуем, если кровавой брони нет
-        if armor <= 0 then return end
+        -- Скрываем индикатор только если нет ни брони, ни Leech.
+        -- Leech должен оставаться видимым даже при нулевой Blood Armor.
+        if armor <= 0 and leech <= 0 then return end
 
         local maxArmor = BLOOD_ARMOR_MAX or 100
 
         local armorFrac = math.Clamp(
-            armor / maxArmor,
+            armor / math.max(maxArmor, 1),
             0,
             1
         )
@@ -352,13 +353,22 @@ if CLIENT then
         -- POSITION / SIZE
         ----------------------------------------------------------------
 
-        local x = 20
-        local hpY = ScrH() - 110
-
         local barW = 270
         local barH = 20
+        local defaultX = 20
+        local defaultArmorY = ScrH() - 141
+        local x, armorY = defaultX, defaultArmorY
 
-        local armorY = hpY - 31
+        -- В Dota используем тот же элемент HUDLayout, что и редактор
+        -- полос здоровья/брони. Вне Dota остаётся исходное положение Book.
+        if BOOK_DOTA and BOOK_DOTA.HUDLayout
+            and BOOK_DOTA.HUDLayout.GetPosition then
+            x, armorY = BOOK_DOTA.HUDLayout.GetPosition(
+                "bloodarmor",
+                defaultX,
+                defaultArmorY
+            )
+        end
 
         ----------------------------------------------------------------
         -- MAIN DARK SHADOW
