@@ -305,6 +305,7 @@ function SWEP:PerformHelix(ignoreCooldown)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         local dir = (ent:GetPos() - ply:GetPos())
         dir.z = 0
@@ -481,6 +482,7 @@ function SWEP:DoDash(chargeTime)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             dmg:SetDamageForce((ent:GetPos() - ply:GetPos()):GetNormalized() * 600)
             ent:TakeDamageInfo(dmg)
@@ -672,6 +674,7 @@ function SWEP:Ultimate()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 
@@ -754,6 +757,7 @@ function SWEP:ApplyBleed(target, attacker, dps, duration)
         dmg:SetAttacker(IsValid(attacker) and attacker or target)
         dmg:SetInflictor(IsValid(attacker) and attacker or target)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         target:TakeDamageInfo(dmg)
 
         local e = EffectData()
