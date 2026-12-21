@@ -181,6 +181,7 @@ for _, ent in ipairs(ents.FindInSphere(pos + forward * 50, self.Range)) do
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_CLUB)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
     dmg:SetDamageForce(dir * self.PushForce)
     ent:TakeDamageInfo(dmg)
 
