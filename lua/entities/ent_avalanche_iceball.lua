@@ -109,6 +109,7 @@ function ENT:StartTouch(ent)
         dmg:SetAttacker(attacker)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_DIRECT)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
 
         local velocity = self:GetVelocity()
