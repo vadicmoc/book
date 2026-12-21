@@ -328,6 +328,7 @@ function SWEP:SpawnSkull()
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_DIRECT)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         ent:TakeDamageInfo(dmg)
 
@@ -431,6 +432,7 @@ timer.Create(timerName, 0.5, self.SnowstormDuration, function()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_GENERIC)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 
