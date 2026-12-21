@@ -924,6 +924,16 @@ if SERVER then
     end)
 end
 
+if SERVER then
+    hook.Add("PlayerSpawn", "FrostmourneSpeedResetOnSpawn", function(ply)
+        if not IsValid(ply) then return end
+        ply.FrostmourneSpeedBoostApplied = false
+        ply.FrostmourneOriginalWalk = nil
+        ply.FrostmourneOriginalRun = nil
+        ply.FrostmourneOriginalJump = nil
+    end)
+end
+
 SWEP.WhisperSounds = { 
     "npc/stalker/stalker_alert1b.wav",
     "npc/stalker/stalker_alert2b.wav",
