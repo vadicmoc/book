@@ -53,6 +53,9 @@ function ENT:Think()
             dmg:SetAttacker(IsValid(owner) and owner or self)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_GENERIC)
+            if LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+                LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+            end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 
