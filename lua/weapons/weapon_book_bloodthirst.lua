@@ -1753,8 +1753,8 @@ function SWEP:ActivateBloodFrenzy()
             dmg:SetDamage(self.BloodFrenzySelfDamagePerSecond)
             dmg:SetAttacker(owner)
             dmg:SetInflictor(self)
-            dmg:SetDamageType(DMG_DIRECT) -- или DMG_SLASH, если хотите "порез"
-            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
+            dmg:SetDamageType(DMG_DIRECT) -- self-inflicted Blood Frenzy backlash
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
             dmg:SetDamagePosition(owner:WorldSpaceCenter())
             dmg:SetDamageForce(Vector(0, 0, 0))
 
