@@ -361,7 +361,8 @@ if CLIENT then
 
         -- В Dota используем тот же элемент HUDLayout, что и редактор
         -- полос здоровья/брони. Вне Dota остаётся исходное положение Book.
-        if BOOK_DOTA and BOOK_DOTA.HUDLayout
+        if engine.ActiveGamemode() == "book_dota"
+            and BOOK_DOTA and BOOK_DOTA.HUDLayout
             and BOOK_DOTA.HUDLayout.GetPosition then
             x, armorY = BOOK_DOTA.HUDLayout.GetPosition(
                 "bloodarmor",
