@@ -406,7 +406,10 @@ function SWEP:Reload()
                 hitEnt:TakeDamageInfo(dmginfo)
 
                 if choice.effect == "ignite" then
-                    if hitEnt.Ignite then hitEnt:Ignite(choice.duration or 4, 0) end
+                    if hitEnt.Ignite then
+                        if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(hitEnt, choice.duration or 4) end
+                        hitEnt:Ignite(choice.duration or 4, 0)
+                    end
                 elseif choice.effect == "freeze" then
                     if hitEnt:IsPlayer() then
                         hitEnt:Freeze(true)
