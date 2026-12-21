@@ -274,6 +274,7 @@ function SWEP:DoSimpleSlash(damageMultiplier)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(forward * 600)
             dmg:SetDamagePosition(tr.HitPos)
             ent:TakeDamageInfo(dmg)
@@ -402,6 +403,7 @@ function SWEP:DoChargedSlash(chargeTime)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             dmg:SetDamageForce(direction * 900)
             ent:TakeDamageInfo(dmg)
@@ -1752,6 +1754,7 @@ function SWEP:ActivateBloodFrenzy()
             dmg:SetAttacker(owner)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_DIRECT) -- или DMG_SLASH, если хотите "порез"
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(owner:WorldSpaceCenter())
             dmg:SetDamageForce(Vector(0, 0, 0))
 
