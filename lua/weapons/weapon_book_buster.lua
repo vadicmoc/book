@@ -318,6 +318,7 @@ function SWEP:DoSimpleSlash()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(dir * 600)
             dmg:SetDamagePosition(tr.HitPos)
             ent:TakeDamageInfo(dmg)
