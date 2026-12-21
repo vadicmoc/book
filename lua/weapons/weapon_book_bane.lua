@@ -449,6 +449,7 @@ function SWEP:DealDashDamage(startPos, endPos)
             dmg1:SetInflictor(self)
             dmg1:SetDamage(2)
             dmg1:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg1, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg1:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg1)
 
@@ -461,6 +462,7 @@ function SWEP:DealDashDamage(startPos, endPos)
                 dmg2:SetInflictor(self)
                 dmg2:SetDamage(14)
                 dmg2:SetDamageType(bit.bor(DMG_SLASH, DMG_ALWAYSGIB))
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg2, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg2:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(dmg2)
 
@@ -735,6 +737,7 @@ function SWEP:RiftExplode(pos, owner, dmg)
         d:SetInflictor(self)
         d:SetDamage(dmg)
         d:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.PHYSICAL) end
         d:SetDamagePosition(ent:WorldSpaceCenter())
         ent:TakeDamageInfo(d)
 
