@@ -394,21 +394,20 @@ function SWEP:DeactivateGhost(returnToStart)
             end
         end
 
-        -- Send the ordered positions of targets crossed during Shadow Form.
-        -- Clients turn these points into a short-lived expanding chain effect.
+        -- Send the final chain snapshot so clients can animate it breaking apart.
         local chainPoints = ply.GhostChainPoints or {}
         local chainCount = math.min(#chainPoints, 16)
 
-        if chainCount >= 2 then
-            net.Start("DarkArts_GhostChains")
-            net.WriteUInt(chainCount, 5)
+        net.Start("DarkArts_GhostChains")
+        net.WriteEntity(ply)
+        net.WriteBool(true) -- breaking
+        net.WriteUInt(chainCount, 5)
 
-            for i = 1, chainCount do
-                net.WriteVector(chainPoints[i])
-            end
-
-            net.Broadcast()
+        for i = 1, chainCount do
+            net.WriteVector(chainPoints[i])
         end
+
+        net.Broadcast()
 
         net.Start("DarkArts_GhostSmoke")
         net.WriteEntity(ply)
@@ -422,23 +421,39 @@ end
 
 if CLIENT then
     local darkArtsChainBursts = {}
+    local darkArtsActiveChains = {}
 
     net.Receive("DarkArts_GhostChains", function()
+        local ply = net.ReadEntity()
+        local breaking = net.ReadBool()
         local count = net.ReadUInt(5)
-        if count < 2 or count > 16 then return end
+        if count > 16 then return end
 
         local points = {}
         for i = 1, count do
             points[i] = net.ReadVector()
         end
 
-        darkArtsChainBursts[#darkArtsChainBursts + 1] = {
-            points = points,
-            startTime = CurTime(),
-            duration = 0.9
-        }
+        if not IsValid(ply) then return end
+
+        if breaking then
+            darkArtsActiveChains[ply] = nil
+
+            if count >= 2 then
+                darkArtsChainBursts[#darkArtsChainBursts + 1] = {
+                    points = points,
+                    startTime = CurTime(),
+                    duration = 0.9
+                }
+            end
+        else
+            -- Replace the snapshot immediately: the visible chain grows as
+            -- soon as another target is crossed during Shadow Form.
+            darkArtsActiveChains[ply] = points
+        end
 
         -- A few dark fragments mark the points where the chain was anchored.
+        if breaking then
         for _, point in ipairs(points) do
             local emitter = ParticleEmitter(point)
             if emitter then
@@ -457,6 +472,7 @@ if CLIENT then
                 end
                 emitter:Finish()
             end
+        end
         end
     end)
 
@@ -479,9 +495,46 @@ if CLIENT then
     end
 
     hook.Add("PostDrawTranslucentRenderables", "DarkArts_GhostChainsRender", function()
-        if #darkArtsChainBursts == 0 then return end
+        if table.IsEmpty(darkArtsActiveChains) and #darkArtsChainBursts == 0 then return end
 
         render.SetMaterial(chainMaterial)
+
+        -- Persistent chains remain visible for the entire Shadow Form.
+        for ply, points in pairs(darkArtsActiveChains) do
+            if not IsValid(ply) or not ply:GetNWBool("GhostActive", false) then
+                darkArtsActiveChains[ply] = nil
+                continue
+            end
+
+            if #points < 2 then continue end
+
+            for segmentIndex = 1, #points - 1 do
+                local startPos = points[segmentIndex]
+                local endPos = points[segmentIndex + 1]
+                local delta = endPos - startPos
+                local length = delta:Length()
+                if length < 2 then continue end
+
+                local axis = delta / length
+                local reference = math.abs(axis.z) > 0.92 and Vector(0, 1, 0) or Vector(0, 0, 1)
+                local side = axis:Cross(reference):GetNormalized()
+                local linkCount = math.Clamp(math.floor(length / 10), 2, 40)
+
+                for linkIndex = 1, linkCount do
+                    local fraction = (linkIndex - 0.5) / linkCount
+                    local center = LerpVector(fraction, startPos, endPos)
+                    local linkAxis = axis
+                    local linkSide = side
+
+                    if (linkIndex + segmentIndex) % 2 == 0 then
+                        linkAxis = side
+                        linkSide = axis
+                    end
+
+                    DrawDarkArtsChainLink(center, linkAxis, linkSide, 5, 2.5, 245)
+                end
+            end
+        end
 
         for burstIndex = #darkArtsChainBursts, 1, -1 do
             local burst = darkArtsChainBursts[burstIndex]
@@ -619,6 +672,19 @@ function SWEP:Think()
                 if ghostChainPoint and #chainPoints < 16
                     and (not previousPoint or previousPoint:DistToSqr(ghostChainPoint) > 256) then
                     chainPoints[#chainPoints + 1] = ghostChainPoint
+
+                    -- Stream the updated chain to every client immediately.
+                    -- Clients draw it persistently until Shadow Form ends.
+                    net.Start("DarkArts_GhostChains")
+                    net.WriteEntity(ply)
+                    net.WriteBool(false) -- active, not breaking
+                    net.WriteUInt(#chainPoints, 5)
+
+                    for i = 1, #chainPoints do
+                        net.WriteVector(chainPoints[i])
+                    end
+
+                    net.Broadcast()
                 end
             end
         end
