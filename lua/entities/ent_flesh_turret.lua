@@ -136,6 +136,12 @@ function ENT:ShootAt(target)
     bullet.Tracer = 1
     bullet.Force = 5
     bullet.Damage = 15
+    bullet.DamageType = DMG_BULLET
+    bullet.Callback = function(attacker, trace, dmgInfo)
+        if LOTB_SetDamageType then
+            LOTB_SetDamageType(dmgInfo, LOTB_DAMAGE_TYPES.PHYSICAL)
+        end
+    end
 
     self:FireBullets(bullet)
 
