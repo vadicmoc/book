@@ -113,6 +113,7 @@ function ENT:Explode()
             dmg:SetAttacker(self:GetOwner() or self)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_BLAST)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
 
             ent:TakeDamageInfo(dmg)
         end
