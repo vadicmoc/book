@@ -20,3 +20,24 @@ function LOTB_SetDamageType(dmgInfo, damageType)
     dmgInfo:SetDamageCustom(bit.bor(flags, damageType))
     return true
 end
+
+
+if SERVER then
+    -- GMod's Ignite() creates its own periodic DMG_BURN DamageInfo.
+    -- Remember that a book spell applied this burn so those engine-generated
+    -- ticks keep the same magical classification in the DOTA gamemode.
+    function LOTB_MarkMagicalBurn(target, duration)
+        if not IsValid(target) then return end
+
+        local untilTime = CurTime() + math.max(tonumber(duration) or 0, 0) + 1
+        target._LOTBMagicalBurnUntil = math.max(target._LOTBMagicalBurnUntil or 0, untilTime)
+    end
+
+    hook.Add("EntityTakeDamage", "LOTB_MagicalBookBurnDamageType", function(target, dmgInfo)
+        if not IsValid(target) then return end
+        if not target._LOTBMagicalBurnUntil or target._LOTBMagicalBurnUntil < CurTime() then return end
+        if bit.band(dmgInfo:GetDamageType() or 0, DMG_BURN) == 0 then return end
+
+        LOTB_SetDamageType(dmgInfo, LOTB_DAMAGE_TYPES.MAGICAL)
+    end)
+end
