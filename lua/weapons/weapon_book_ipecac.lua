@@ -159,7 +159,7 @@ timer.Create(timerName, 0.01, 0, function()
                 impactDamage:SetDamage(BALL_DAMAGE)
                 impactDamage:SetAttacker(IsValid(ball.Owner) and ball.Owner or ball)
                 impactDamage:SetInflictor(ball)
-                impactDamage:SetDamageType(DMG_BLAST)
+                impactDamage:SetDamageType(DMG_GENERIC)
                 if LOTB_SetDamageType then LOTB_SetDamageType(impactDamage, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(impactDamage)
             end
