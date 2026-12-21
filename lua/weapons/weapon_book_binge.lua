@@ -285,6 +285,7 @@ function SWEP:SpawnRBMThrowable(ply, choice, direction)
             dmginfo:SetInflictor(self)
             dmginfo:SetDamage(choice.damage)
             dmginfo:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmginfo:SetDamagePosition(hitEnt:WorldSpaceCenter())
             hitEnt:TakeDamageInfo(dmginfo)
 
@@ -397,6 +398,7 @@ function SWEP:Reload()
                 dmginfo:SetInflictor(self)
                 dmginfo:SetDamage(choice.damage)
                 dmginfo:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmginfo:SetDamagePosition(hitEnt:WorldSpaceCenter())
                 hitEnt:TakeDamageInfo(dmginfo)
 
