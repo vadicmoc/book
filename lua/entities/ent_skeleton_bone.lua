@@ -101,6 +101,7 @@ function ENT:Explode(tr)
                 dmg:SetAttacker(IsValid(self.Owner) and self.Owner or self)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_CLUB)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 found:TakeDamageInfo(dmg)
             end
         end
