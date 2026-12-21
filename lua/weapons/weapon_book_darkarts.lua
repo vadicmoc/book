@@ -275,7 +275,10 @@ function SWEP:ActivateGhost()
     ply.GhostStartAng = ply:EyeAngles()
     ply:SetColor(Color(0,0,0,210))
     ply:SetRenderMode(RENDERMODE_TRANSCOLOR)
-    ply:SetCustomCollisionCheck(true)
+    if SERVER then
+        -- Custom collision callbacks are required only on the server.
+        ply:SetCustomCollisionCheck(true)
+    end
     ply.GhostVictims = {}
     ply.GhostTrailPoints = {}
     if SERVER then
@@ -333,8 +336,13 @@ function SWEP:DeactivateGhost(returnToStart)
         self:SetNWFloat("DarkArtsFillTime", CurTime())
     end
 
-    ply:SetNWBool("GhostActive", false)	
+    ply:SetNWBool("GhostActive", false)
     ply.GhostActive = false
+
+    if SERVER then
+        -- Stop custom collision processing before teleporting the player back.
+        ply:SetCustomCollisionCheck(false)
+    end
 
     if returnToStart and ply.GhostStartPos then
         ply:SetPos(ply.GhostStartPos)
