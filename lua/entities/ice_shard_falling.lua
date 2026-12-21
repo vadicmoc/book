@@ -67,6 +67,7 @@ function ENT:PhysicsCollide(data, phys)
         dmg:SetAttacker(attacker)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_GENERIC)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(hit:WorldSpaceCenter())
         dmg:SetDamageForce((data.HitNormal or Vector(0, 0, 1)) * 300)
 
