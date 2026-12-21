@@ -280,6 +280,7 @@ function SWEP:ActivateGhost()
         ply:SetCustomCollisionCheck(true)
     end
     ply.GhostVictims = {}
+    ply.GhostChainPoints = {}
     ply.GhostTrailPoints = {}
     if SERVER then
         if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
@@ -315,6 +316,7 @@ end
 
 if SERVER then
     util.AddNetworkString("DarkArts_GhostSmoke")
+    util.AddNetworkString("DarkArts_GhostChains")
 end
 
 function SWEP:DeactivateGhost(returnToStart)
@@ -392,15 +394,158 @@ function SWEP:DeactivateGhost(returnToStart)
             end
         end
 
+        -- Send the ordered positions of targets crossed during Shadow Form.
+        -- Clients turn these points into a short-lived expanding chain effect.
+        local chainPoints = ply.GhostChainPoints or {}
+        local chainCount = math.min(#chainPoints, 16)
+
+        if chainCount >= 2 then
+            net.Start("DarkArts_GhostChains")
+            net.WriteUInt(chainCount, 5)
+
+            for i = 1, chainCount do
+                net.WriteVector(chainPoints[i])
+            end
+
+            net.Broadcast()
+        end
+
         net.Start("DarkArts_GhostSmoke")
         net.WriteEntity(ply)
         net.Broadcast()
     end
+
+    ply.GhostChainPoints = nil
     ply.GhostStartPos = nil
     ply.GhostStartAng = nil
 end
 
 if CLIENT then
+    local darkArtsChainBursts = {}
+
+    net.Receive("DarkArts_GhostChains", function()
+        local count = net.ReadUInt(5)
+        if count < 2 or count > 16 then return end
+
+        local points = {}
+        for i = 1, count do
+            points[i] = net.ReadVector()
+        end
+
+        darkArtsChainBursts[#darkArtsChainBursts + 1] = {
+            points = points,
+            startTime = CurTime(),
+            duration = 0.9
+        }
+
+        -- A few dark fragments mark the points where the chain was anchored.
+        for _, point in ipairs(points) do
+            local emitter = ParticleEmitter(point)
+            if emitter then
+                for i = 1, 3 do
+                    local particle = emitter:Add("particle/particle_smokegrenade", point)
+                    if particle then
+                        particle:SetVelocity(VectorRand() * math.Rand(35, 90) + Vector(0, 0, 25))
+                        particle:SetDieTime(math.Rand(0.35, 0.7))
+                        particle:SetStartAlpha(150)
+                        particle:SetEndAlpha(0)
+                        particle:SetStartSize(math.Rand(5, 9))
+                        particle:SetEndSize(math.Rand(16, 24))
+                        particle:SetColor(8, 6, 12)
+                        particle:SetAirResistance(90)
+                    end
+                end
+                emitter:Finish()
+            end
+        end
+    end)
+
+    local chainMaterial = Material("cable/rope")
+
+    local function DrawDarkArtsChainLink(center, axis, side, halfLength, radius, alpha)
+        local points = {}
+        local segments = 8
+
+        for i = 0, segments do
+            local angle = (i / segments) * math.pi * 2
+            points[i + 1] = center
+                + axis * (math.cos(angle) * halfLength)
+                + side * (math.sin(angle) * radius)
+        end
+
+        for i = 1, segments do
+            render.DrawBeam(points[i], points[i + 1], 2.8, 0, 1, Color(5, 4, 8, alpha))
+        end
+    end
+
+    hook.Add("PostDrawTranslucentRenderables", "DarkArts_GhostChainsRender", function()
+        if #darkArtsChainBursts == 0 then return end
+
+        render.SetMaterial(chainMaterial)
+
+        for burstIndex = #darkArtsChainBursts, 1, -1 do
+            local burst = darkArtsChainBursts[burstIndex]
+            local progress = (CurTime() - burst.startTime) / burst.duration
+
+            if progress >= 1 then
+                table.remove(darkArtsChainBursts, burstIndex)
+                continue
+            end
+
+            local fade = 1 - math.Clamp(progress, 0, 1)
+            local spread = progress * progress * 24
+            local alpha = math.floor(245 * fade)
+
+            for segmentIndex = 1, #burst.points - 1 do
+                local startPos = burst.points[segmentIndex]
+                local endPos = burst.points[segmentIndex + 1]
+                local delta = endPos - startPos
+                local length = delta:Length()
+
+                if length < 2 then continue end
+
+                local axis = delta / length
+                local reference = math.abs(axis.z) > 0.92 and Vector(0, 1, 0) or Vector(0, 0, 1)
+                local side = axis:Cross(reference):GetNormalized()
+                local up = axis:Cross(side):GetNormalized()
+                local linkCount = math.Clamp(math.floor(length / 10), 2, 40)
+
+                for linkIndex = 1, linkCount do
+                    -- The links progressively separate and some disappear first,
+                    -- giving the impression that the chain is snapping apart.
+                    if progress > 0.48 and ((linkIndex + segmentIndex) % 4 == 0) then
+                        continue
+                    end
+
+                    local fraction = (linkIndex - 0.5) / linkCount
+                    local center = LerpVector(fraction, startPos, endPos)
+                    local direction = ((linkIndex + segmentIndex) % 2 == 0) and 1 or -1
+                    local wobble = math.sin(linkIndex * 1.7 + segmentIndex) * spread * 0.35
+
+                    center = center
+                        + side * (direction * spread)
+                        + up * wobble
+
+                    local linkAxis = axis
+                    local linkSide = side
+                    if (linkIndex + segmentIndex) % 2 == 0 then
+                        linkAxis = side
+                        linkSide = axis
+                    end
+
+                    DrawDarkArtsChainLink(
+                        center,
+                        linkAxis,
+                        linkSide,
+                        5 + progress * 3,
+                        2.5 + progress * 7,
+                        alpha
+                    )
+                end
+            end
+        end
+    end)
+
     net.Receive("DarkArts_GhostSmoke", function()
         local ply = net.ReadEntity()
         if not IsValid(ply) then return end
@@ -463,6 +608,18 @@ function SWEP:Think()
             ent:EmitSound("physics/metal/metal_sheet_impact_bullet2.wav", 100, 60)
 
             ply.GhostVictims[ent] = true
+
+            if SERVER then
+                ply.GhostChainPoints = ply.GhostChainPoints or {}
+                local chainPoints = ply.GhostChainPoints
+                local point = ent:WorldSpaceCenter()
+                local previousPoint = chainPoints[#chainPoints]
+
+                -- Ignore nearly identical positions and cap network/render cost.
+                if #chainPoints < 16 and (not previousPoint or previousPoint:DistToSqr(point) > 256) then
+                    chainPoints[#chainPoints + 1] = point
+                end
+            end
         end
 
      
