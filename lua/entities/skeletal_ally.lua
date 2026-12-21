@@ -101,7 +101,7 @@ function ENT:Think()
                     dmg:SetDamage(self.SkeletonDamage)
                     dmg:SetAttacker(IsValid(self.SkeletonOwner) and self.SkeletonOwner or self)
                     dmg:SetInflictor(self)
-                    dmg:SetDamageType(DMG_SLASH)
+                    dmg:SetDamageType(DMG_GENERIC)
                     if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                     target:TakeDamageInfo(dmg)
                 elseif target.TakeCustomDamage then
