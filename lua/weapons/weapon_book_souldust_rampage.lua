@@ -160,7 +160,15 @@ function SWEP:ApplyEffect(ply)
 
             local dmg = ply._BloodKills * DAMAGE_PER_KILL_END
             if dmg > 0 then
-                ply:TakeDamage(dmg)
+                local backlash = DamageInfo()
+                backlash:SetDamage(dmg)
+                backlash:SetAttacker(game.GetWorld())
+                backlash:SetInflictor(game.GetWorld())
+                backlash:SetDamageType(DMG_GENERIC)
+                if LOTB_SetDamageType then
+                    LOTB_SetDamageType(backlash, LOTB_DAMAGE_TYPES.MAGICAL)
+                end
+                ply:TakeDamageInfo(backlash)
             end
 
             ply:SetWalkSpeed(ply._BloodBaseWalk)
