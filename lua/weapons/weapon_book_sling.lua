@@ -322,6 +322,7 @@ self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_SLASH)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
     dmg:SetDamagePosition(tr.HitPos)
     dmg:SetDamageForce(ply:GetAimVector() * 200)
 
