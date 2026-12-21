@@ -425,6 +425,7 @@ for _, ent in ipairs(ents.FindInSphere(hitPos, 50)) do
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_BURN)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
     ent:TakeDamageInfo(dmg)
 
     if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
