@@ -495,7 +495,7 @@ if CLIENT then
     end
 
     hook.Add("PostDrawTranslucentRenderables", "DarkArts_GhostChainsRender", function()
-        if table.IsEmpty(darkArtsActiveChains) and #darkArtsChainBursts == 0 then return end
+        if next(darkArtsActiveChains) == nil and #darkArtsChainBursts == 0 then return end
 
         render.SetMaterial(chainMaterial)
 
