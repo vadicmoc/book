@@ -303,6 +303,7 @@ function SWEP:SpawnSkull()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_DIRECT)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
         elseif ent.TakeDamage then
@@ -444,6 +445,7 @@ function SWEP:SecondaryAttack()
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg:SetDamageForce(dir * 500)
                 dmg:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(dmg)
@@ -513,6 +515,7 @@ function SWEP:SecondaryAttack()
                     dmg:SetAttacker(ply)
                     dmg:SetInflictor(self)
                     dmg:SetDamageType(DMG_GENERIC)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
                     dmg:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(dmg)
                 elseif ent.TakeDamage then
@@ -588,6 +591,7 @@ function SWEP:SecondaryAttack()
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg:SetDamageForce(Vector(0, 0, 1000))
                 dmg:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(dmg)
@@ -645,6 +649,7 @@ function SWEP:SecondaryAttack()
                     d:SetAttacker(ply)
                     d:SetInflictor(self)
                     d:SetDamageType(DMG_GENERIC)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                     d:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(d)
                 elseif ent.TakeDamage then
