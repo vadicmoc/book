@@ -207,6 +207,7 @@ function ApplyBleeding(target, attacker)
         dmg:SetDamage(2)
         dmg:SetAttacker(IsValid(attacker) and attacker or target)
         dmg:SetDamageType(DMG_GENERIC)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         target:TakeDamageInfo(dmg)
 		    target:EmitSound("foley/eli_hand_pat.wav", 100, 120)
 AddBloodLeechFromDamage(
