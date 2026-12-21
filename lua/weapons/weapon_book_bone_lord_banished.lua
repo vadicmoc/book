@@ -291,6 +291,7 @@ function SWEP:SecondaryAttack()
                 dmginfo:SetInflictor(self)
                 dmginfo:SetDamage(12) 
                 dmginfo:SetDamageType(DMG_BLAST)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                 
                 ent:TakeDamageInfo(dmginfo)
             end
