@@ -1275,6 +1275,7 @@ function SWEP:SpawnSecondaryIceShard(distance)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(groundPos)
         dmg:SetDamageForce(Vector(0, 0, 250))
         ent:TakeDamageInfo(dmg)
