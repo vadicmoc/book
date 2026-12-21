@@ -312,8 +312,10 @@ function SWEP:SecondaryAttack()
                 dmginfo:SetInflictor(self)
                 dmginfo:SetDamage(10)
                 dmginfo:SetDamageType(DMG_BLAST)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                 -- Маркер: этот урон проходит через наш блокирующий хук
                 dmginfo:SetDamageCustom(BONE_TYRANT_DMG_CUSTOM)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(dmginfo)
             end
         end
