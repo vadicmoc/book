@@ -375,6 +375,7 @@ for _, ent in ipairs(ents.FindInSphere(ply:GetPos(), 350)) do
 
     if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
         ent:SetVelocity(dir * 900)
+        if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 3) end
         ent:Ignite(3, 0)  -- Ignite работает только на игроках/NPC/nextbot
     else
         local phys = ent:GetPhysicsObject()
@@ -429,6 +430,7 @@ for _, ent in ipairs(ents.FindInSphere(hitPos, 50)) do
     ent:TakeDamageInfo(dmg)
 
     if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
+        if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 1) end
         ent:Ignite(1, 0)
     end
 end
@@ -527,6 +529,7 @@ if SERVER then
                 burn:SetInflictor(target)
                 burn:SetDamageType(DMG_BURN)
                 attacker:TakeDamageInfo(burn)
+                if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(attacker, 1) end
                 attacker:Ignite(1, 0)
             end
         end
