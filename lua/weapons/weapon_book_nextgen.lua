@@ -748,6 +748,7 @@ function SWEP:DoSimpleSlash()
                 shockDmg:SetAttacker(ply)
                 shockDmg:SetInflictor(self)
                 shockDmg:SetDamageType(DMG_SHOCK)
+                if LOTB_SetDamageType then LOTB_SetDamageType(shockDmg, LOTB_DAMAGE_TYPES.MAGICAL) end
                 shockDmg:SetDamagePosition(nearby:WorldSpaceCenter())
                 nearby:TakeDamageInfo(shockDmg)
 
@@ -1266,6 +1267,7 @@ if SERVER then
                     reflectInfo:SetAttacker(target)
                     reflectInfo:SetInflictor(wep)
                     reflectInfo:SetDamageType(DMG_SHOCK)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(reflectInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                     reflectInfo:SetDamageCustom(1)
                     reflectInfo:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(reflectInfo)
