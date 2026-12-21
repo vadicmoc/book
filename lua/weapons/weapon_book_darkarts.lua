@@ -589,6 +589,7 @@ function SWEP:Think()
 
         if not ply.GhostVictims[ent] then
             ent.GhostMarked = true
+            local ghostChainPoint = SERVER and ent:WorldSpaceCenter() or nil
 
             if SERVER then
                 ent:SetNWBool("DarkArtsMarked", true)
@@ -612,12 +613,12 @@ function SWEP:Think()
             if SERVER then
                 ply.GhostChainPoints = ply.GhostChainPoints or {}
                 local chainPoints = ply.GhostChainPoints
-                local point = ent:WorldSpaceCenter()
                 local previousPoint = chainPoints[#chainPoints]
 
-                -- Ignore nearly identical positions and cap network/render cost.
-                if #chainPoints < 16 and (not previousPoint or previousPoint:DistToSqr(point) > 256) then
-                    chainPoints[#chainPoints + 1] = point
+                -- Use the position captured before damage, since lethal damage may remove the entity.
+                if ghostChainPoint and #chainPoints < 16
+                    and (not previousPoint or previousPoint:DistToSqr(ghostChainPoint) > 256) then
+                    chainPoints[#chainPoints + 1] = ghostChainPoint
                 end
             end
         end
