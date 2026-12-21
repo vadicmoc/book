@@ -264,11 +264,18 @@ timer.Create("BannerHammer_Aura",1,0,function()
 
     for _,ply in ipairs(player.GetAll()) do
 
+  if ply._BookDotaBannerSpeedActive then
+    if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+        EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_warbanner_vigour", nil)
+    end
+    ply._BookDotaBannerSpeedActive = nil
+  end
+
   if ply.BannerSpeedBuff then
     ply:SetWalkSpeed(ply.BannerBaseWalk or 200)
     ply:SetRunSpeed(ply.BannerBaseRun or 400)
     ply.BannerSpeedBuff = false
-end
+  end
 
     end
 
@@ -305,15 +312,20 @@ end
 
         if ent:IsPlayer() then
 
-    if not ent.BannerBaseWalk then
-        ent.BannerBaseWalk = ent:GetWalkSpeed()
-        ent.BannerBaseRun = ent:GetRunSpeed()
+    if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+        EQUIPMENT.SetExternalSpeedMultiplier(ent, "book_warbanner_vigour", 1.25)
+        ent._BookDotaBannerSpeedActive = true
+    else
+        if not ent.BannerBaseWalk then
+            ent.BannerBaseWalk = ent:GetWalkSpeed()
+            ent.BannerBaseRun = ent:GetRunSpeed()
+        end
+
+        ent:SetWalkSpeed(ent.BannerBaseWalk * 1.25)
+        ent:SetRunSpeed(ent.BannerBaseRun * 1.25)
+
+        ent.BannerSpeedBuff = true
     end
-
-    ent:SetWalkSpeed(ent.BannerBaseWalk * 1.25)
-    ent:SetRunSpeed(ent.BannerBaseRun * 1.25)
-
-    ent.BannerSpeedBuff = true
 end
 
             end
