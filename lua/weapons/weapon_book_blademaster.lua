@@ -343,11 +343,20 @@ function SWEP:ActivateAbility(ply)
     self:SetSmokeSlicerInvisible(true)
     ply.SmokeSlicerEndTime = CurTime() + self.AbilityDuration
     ply:EmitSound("weapons/windwalk.wav", 100, 100)
-    ply.SmokeSlicerWalk = ply:GetWalkSpeed()
-    ply.SmokeSlicerRun  = ply:GetRunSpeed()
 
-    ply:SetWalkSpeed(ply.SmokeSlicerWalk + self.SpeedBonus)
-    ply:SetRunSpeed(ply.SmokeSlicerRun + self.SpeedBonus)
+    -- Use Book Dota's external speed bridge when available; otherwise keep
+    -- the standalone addon's original direct WalkSpeed/RunSpeed behavior.
+    if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+        ply.SmokeSlicerUsesDotaSpeed = true
+        EQUIPMENT.SetExternalSpeedBonus(ply, "book_blademaster_windwalk", self.SpeedBonus)
+    else
+        ply.SmokeSlicerUsesDotaSpeed = false
+        ply.SmokeSlicerWalk = ply:GetWalkSpeed()
+        ply.SmokeSlicerRun  = ply:GetRunSpeed()
+
+        ply:SetWalkSpeed(ply.SmokeSlicerWalk + self.SpeedBonus)
+        ply:SetRunSpeed(ply.SmokeSlicerRun + self.SpeedBonus)
+    end
     ply:SetMoveType(MOVETYPE_WALK)
 
     ply:SetCustomCollisionCheck(true)
@@ -377,12 +386,19 @@ function SWEP:DeactivateAbility(ply)
     ply:SetRenderMode(RENDERMODE_NORMAL)
     ply:SetColor(Color(255, 255, 255, 255))
 
-    if ply.SmokeSlicerWalk then
-        ply:SetWalkSpeed(ply.SmokeSlicerWalk)
+    if ply.SmokeSlicerUsesDotaSpeed then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+            EQUIPMENT.SetExternalSpeedBonus(ply, "book_blademaster_windwalk", nil)
+        end
+    else
+        if ply.SmokeSlicerWalk then
+            ply:SetWalkSpeed(ply.SmokeSlicerWalk)
+        end
+        if ply.SmokeSlicerRun then
+            ply:SetRunSpeed(ply.SmokeSlicerRun)
+        end
     end
-    if ply.SmokeSlicerRun then
-        ply:SetRunSpeed(ply.SmokeSlicerRun)
-    end
+    ply.SmokeSlicerUsesDotaSpeed = nil
 
     RemoveBookEffect(ply, "blademaster")
     ply.SmokeSlicerActive = false
