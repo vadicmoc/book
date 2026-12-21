@@ -180,6 +180,7 @@ end
         dmginfo:SetAttacker(ply)
         dmginfo:SetInflictor(ply)
         dmginfo:SetDamageType(DMG_GENERIC)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
 
         ply:TakeDamageInfo(dmginfo)
 
