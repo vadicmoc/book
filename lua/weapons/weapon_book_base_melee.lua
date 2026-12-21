@@ -1106,6 +1106,7 @@ function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(tr.HitPos)
         dmg:SetDamageForce(ply:GetAimVector() * (force or 800))
         ent:TakeDamageInfo(dmg)
