@@ -11,6 +11,21 @@ SWEP.SubCategory = "Artifacts"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
+-- Bloodthirst не получает Blood Leech за урон по объектам карты.
+-- Крипы не входят в этот список и продолжают давать Leech/Blood Armor.
+local BLOODTHIRST_NO_LEECH_CLASSES = {
+    book_dota_tree = true,
+    book_dota_rock = true,
+    book_dota_rock_border = true,
+    thaum_tower = true,
+    thaum_fountain = true,
+}
+
+local function BloodthirstCanGenerateLeech(ent)
+    return IsValid(ent)
+        and not BLOODTHIRST_NO_LEECH_CLASSES[ent:GetClass()]
+end
+
 
 
 SWEP.HoldType = "melee2"
@@ -266,7 +281,9 @@ function SWEP:DoSimpleSlash(damageMultiplier)
 
         local hpAfter = (IsValid(ent) and ent.Health) and ent:Health() or 0
         local actualDamage = math.max(hpBefore - hpAfter, 0)
-        totalActualDamage = totalActualDamage + actualDamage
+        if BloodthirstCanGenerateLeech(ent) then
+            totalActualDamage = totalActualDamage + actualDamage
+        end
 
         -- Эффекты
         if ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() then
@@ -392,7 +409,9 @@ function SWEP:DoChargedSlash(chargeTime)
 
         local hpAfter = (IsValid(ent) and ent.Health) and ent:Health() or 0
         local actualDamage = math.max(hpBefore - hpAfter, 0)
-        totalActualDamage = totalActualDamage + actualDamage
+        if BloodthirstCanGenerateLeech(ent) then
+            totalActualDamage = totalActualDamage + actualDamage
+        end
 
         if ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() then
             for c = 1, 6 do
@@ -2027,6 +2046,7 @@ if SERVER then
     hook.Add("PostEntityTakeDamage", "Bloodthirst_BloodFrenzyKillReward", function(ent, dmginfo, tookDamage)
 
         if not IsValid(ent) then return end
+        if not BloodthirstCanGenerateLeech(ent) then return end
 
         -- Награда только если сущность действительно умерла
         if ent:Health() > 0 then return end
