@@ -137,6 +137,7 @@ end
     dmginfo:SetAttacker(ply)
     dmginfo:SetInflictor(self)
     dmginfo:SetDamageType(DMG_SHOCK)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
     ply:TakeDamageInfo(dmginfo)
 
     ply.LightningSpeedStacks = (ply.LightningSpeedStacks or 0) + 1
@@ -224,6 +225,7 @@ end
                     dmginfo:SetAttacker(ply)
                     dmginfo:SetInflictor(self)
                     dmginfo:SetDamageType(DMG_SHOCK)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                     ent:TakeDamageInfo(dmginfo)
                     ent:EmitSound("npc/assassin/ball_zap1.wav", 70, 120)
                 end
