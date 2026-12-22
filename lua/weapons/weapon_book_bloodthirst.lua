@@ -137,6 +137,7 @@ SWEP.LMB_Cooldown = 0.25
 SWEP.DirectionalSwingInputDelay = 0.18
 SWEP.DirectionalSwingMinAngle = 0 -- любое удержание считается взмахом, даже без движения мыши
 SWEP.DirectionalSwingDamageMultiplier = 1.15
+SWEP.DirectionalSwingColor = Color(185, 0, 25, 245) -- кроваво-красный
 
 
 SWEP.Primary.Ammo = "none"
