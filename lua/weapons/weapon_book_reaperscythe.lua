@@ -87,6 +87,7 @@ SWEP.LMB_Cooldown = 1.2
 SWEP.LMB_Lunge = 300 
 
 SWEP.RMB_HeavyDamage = 64
+SWEP.RMB_PlayerKnockbackScale = 1 / 3 -- игроки получают втрое меньше отталкивания
 SWEP.RMB_HeavyRange = 95
 SWEP.RMB_HeavyAngle = math.cos(math.rad(20))
 SWEP.RMB_LightDamage = 24
@@ -109,7 +110,8 @@ function SWEP:DoScytheSlash(damage, range, dot, launch)
         1200,
         function(ent, dir, actualDamage)
             if launch and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                ent:SetVelocity(dir * 450 + Vector(0, 0, 420))
+                local launchScale = ent:IsPlayer() and (self.RMB_PlayerKnockbackScale or (1 / 3)) or 1
+                ent:SetVelocity((dir * 450 + Vector(0, 0, 420)) * launchScale)
             end
 
             ent:EmitSound("weapons/knife/knife_hit1.wav", 100, 60)
@@ -117,7 +119,8 @@ function SWEP:DoScytheSlash(damage, range, dot, launch)
 
             sound.Play("weapons/knife/knife_hit1.wav", ent:GetPos(), 100, 90)
         end,
-        true  -- bulletFx: рана через FireBullets
+        true, -- bulletFx: рана через FireBullets
+        self.RMB_PlayerKnockbackScale or (1 / 3)
     )
 end
 -- Первый удар (ЛКМ) использует направленный замах из weapon_book_base_melee.
