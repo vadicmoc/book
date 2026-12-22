@@ -7,6 +7,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Helix' Whirlblade"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.wav"
 
 SWEP.Purpose = "A blade carried by the winds of war — every strike feeds the storm. Its bearer is never truly still; even the air remembers each swing."
 SWEP.Instructions = "LMB - Slash; RMB - Helix; R - Razor Cyclone; Passive - Counter Helix: 15% chance on > 5 damage to proc Helix"
@@ -126,6 +127,7 @@ SWEP.ViewModelFOV_Charged = 30
 -- Deploy / Initialize
 -- =========================================================
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     self:SetWeaponHoldType(self.HoldType)
     self.Weapon:SendWeaponAnim(ACT_VM_DRAW)
     self.Idle = 0
