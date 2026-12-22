@@ -1252,10 +1252,21 @@ function SWEP:StartDirectionalSwing()
     self.DirectionalSwingStartAngle = ply:EyeAngles()
     self.DirectionalSwingLastAngle = ply:EyeAngles()
     self.DirectionalSwingStartTime = CurTime()
+
+    -- На время подготовки удара переключаемся на melee.
+    -- Исходный HoldType берём из настроек конкретного оружия.
+    self.DirectionalSwingDefaultHoldType = self.HoldType or "melee2"
+    self:SetHoldType("melee")
+
     return true
 end
 
 function SWEP:CancelDirectionalSwing()
+    if SERVER and self.DirectionalSwingDefaultHoldType then
+        self:SetHoldType(self.DirectionalSwingDefaultHoldType)
+    end
+
+    self.DirectionalSwingDefaultHoldType = nil
     self.DirectionalSwingActive = nil
     self.DirectionalSwingStartAngle = nil
     self.DirectionalSwingLastAngle = nil
