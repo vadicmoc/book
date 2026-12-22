@@ -174,7 +174,6 @@ end
 
 -- Ледяной эффект направленного удара.
 SWEP.DirectionalSwingLength = 95
-SWEP.DirectionalSwingMinProjectileAngle = 10 -- Minimum camera movement required to release ice orbs
 SWEP.DirectionalSwingCooldown = 2 -- 40% longer than the base 0.8s cooldown
 SWEP.DirectionalSwingWidth = 32
 SWEP.DirectionalSwingVisualWidth = 48
@@ -226,12 +225,9 @@ function SWEP:OnDirectionalSwingComplete(startAngle, endAngle)
         ply:EmitSound("weapons/DeathKnight_DeathpactCaster.ogg", 100, 100)
     end
 
-    -- Do not release ice orbs from a nearly stationary point-click.
-    local yawDelta = math.AngleDifference(endAngle.y, startAngle.y)
-    local pitchDelta = math.AngleDifference(endAngle.p, startAngle.p)
-    local swingAngle = math.sqrt(yawDelta * yawDelta + pitchDelta * pitchDelta)
-
-    if swingAngle >= (self.DirectionalSwingMinProjectileAngle or 10) then
+    -- Ice orbs are released only after a real directional swing.
+    -- The base melee class marks short/no-movement attacks as point strikes.
+    if not self.DirectionalSwingWasPointStrike then
         self:SpawnIceBallsAlongSwing(startAngle, endAngle)
     end
 
