@@ -90,6 +90,10 @@ end
 
 function SWEP:Holster()
 
+    if self.CancelDirectionalSwing then
+        self:CancelDirectionalSwing()
+    end
+
 	if CLIENT and IsValid(self:GetOwner()) then
 		local vm = self:GetOwner():GetViewModel()
 		if IsValid(vm) then
@@ -1237,7 +1241,12 @@ SWEP.DirectionalSwingColor = Color(190, 160, 255, 230)
 
 function SWEP:StartDirectionalSwing()
     local ply = self:GetOwner()
-    if not IsValid(ply) or self.DirectionalSwingActive then return false end
+    if not IsValid(ply) then return false end
+
+    -- Клиент запускает только анимацию ввода; траекторию и состояние
+    -- удержания отслеживает сервер, чтобы не оставлять локальный lock.
+    if not SERVER then return true end
+    if self.DirectionalSwingActive then return false end
 
     self.DirectionalSwingActive = true
     self.DirectionalSwingStartAngle = ply:EyeAngles()
