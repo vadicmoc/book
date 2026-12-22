@@ -263,7 +263,7 @@ function SWEP:SpawnIceBallsAlongSwing(startAngle, endAngle)
     if not IsValid(ply) then return end
 
     local range = self.DirectionalSwingLength or 160
-    local spacing = 4
+    local spacing = 80
 
     -- Один снаряд на каждые 4 единицы длины трейcера.
     -- Минимум два снаряда гарантирует появление на обоих краях взмаха.
