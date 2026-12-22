@@ -384,6 +384,7 @@ function SWEP:SecondaryAttack()
             local interval = duration / steps
 
             self.ActiveLasso[target] = {ply = ply, endTime = CurTime() + duration}
+            self:StartDeathGripLightning(target, duration)
 
             timer.Create("FrostmourneLasso_" .. target:EntIndex(), interval, steps, function()
                 if not IsValid(target) or not IsValid(ply) then 
