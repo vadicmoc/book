@@ -270,7 +270,18 @@ function SWEP:OnDirectionalSwingComplete()
     end
 
     self.DirectionalSwingGuaranteedCrit = nil
-    self.DirectionalSwingCooldown = nil
+    -- Keep DirectionalSwingCooldown until the base state machine applies it
+    -- immediately after this completion callback.
+end
+
+function SWEP:Think()
+    -- The base SWEP's Think handles idle animations, but does not advance
+    -- the directional swing state machine automatically.
+    self:UpdateDirectionalSwing()
+
+    if self.BaseClass and self.BaseClass.Think then
+        self.BaseClass.Think(self)
+    end
 end
 
 if SERVER then
