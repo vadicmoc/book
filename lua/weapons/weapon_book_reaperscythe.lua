@@ -5,7 +5,7 @@ end
 
 
 SWEP.Base = "weapon_book_base_melee"
-SWEP.CustomDrawSound = "weapons/book_sword_draw.wav"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.PrintName = "'Ribcage' Dread Scythe"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
