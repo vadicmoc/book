@@ -104,7 +104,14 @@ self.Idle = 0
 self.IdleTimer = CurTime() + 1
 	return true
 end
+function SWEP:PlayCustomDrawSound()
+    if SERVER and self.CustomDrawSound then
+        self:EmitSound(self.CustomDrawSound, 75, 100)
+    end
+end
+
 function SWEP:Deploy()
+self:PlayCustomDrawSound()
 self:SetWeaponHoldType( self.HoldType )
 self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 self.Idle = 0
