@@ -5,6 +5,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Nextgen' Bountful Crucifier"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
 

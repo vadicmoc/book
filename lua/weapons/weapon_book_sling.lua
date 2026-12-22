@@ -6,6 +6,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Scav' Primordial Slingshot"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 
 SWEP.Purpose      = "A primitive scavenger's slingshot. Gather various materials with the knife then fire powerful shots with unique effects."
 SWEP.Instructions = "RMB — Knife stab (gathers ammo from trees/rocks/NPCs/players); Hold LMB — Charge attack; Release LMB - Fire; Reload - Apply Arcane projectile."
