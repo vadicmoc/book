@@ -423,6 +423,7 @@ end
 function SWEP:ActivateAbility(ply)
     if ply.SmokeSlicerActive then return end
     ply.SmokeSlicerActive = true
+    local duration = self.AbilityDuration or 5
     self:SetSmokeSlicerInvisible(true)
     ply.SmokeSlicerEndTime = CurTime() + self.AbilityDuration
     ply:EmitSound("weapons/windwalk.wav", 100, 100)
@@ -442,12 +443,17 @@ function SWEP:ActivateAbility(ply)
     end
     ply:SetMoveType(MOVETYPE_WALK)
 
-    ply:SetCustomCollisionCheck(true)
+    if EQUIPMENT and isfunction(EQUIPMENT.AddPhasedMovement) then
+        ply.SmokeSlicerUsesSharedPhase = true
+        EQUIPMENT.AddPhasedMovement(ply, "blademaster_wind_walk", duration)
+    else
+        ply.SmokeSlicerUsesSharedPhase = false
+        ply:SetCustomCollisionCheck(true)
+    end
 
     ply:SetRenderMode(RENDERMODE_TRANSALPHA)
     ply:SetColor(Color(255, 255, 255, 40))
 
-    local duration = self.AbilityDuration or 5
     ApplyBookEffect(ply, "blademaster", "Wind Walk", duration, Color(100, 100, 255))
 
     local timerName = "BM_WindWalk_" .. ply:EntIndex()
@@ -482,6 +488,15 @@ function SWEP:DeactivateAbility(ply)
         end
     end
     ply.SmokeSlicerUsesDotaSpeed = nil
+
+    if ply.SmokeSlicerUsesSharedPhase then
+        if EQUIPMENT and isfunction(EQUIPMENT.RemovePhasedMovement) then
+            EQUIPMENT.RemovePhasedMovement(ply, "blademaster_wind_walk")
+        end
+    else
+        ply:SetCustomCollisionCheck(true)
+    end
+    ply.SmokeSlicerUsesSharedPhase = nil
 
     RemoveBookEffect(ply, "blademaster")
     ply.SmokeSlicerActive = false
@@ -766,18 +781,18 @@ if SERVER then
     end)
 end
 
+-- Standalone fallback: Wind Walk also works without Book Dota installed.
 hook.Add("ShouldCollide", "GhostBDForm_NoPlayerCollision", function(ent1, ent2)
+    if EQUIPMENT and isfunction(EQUIPMENT.AddPhasedMovement) then return end
     if not IsValid(ent1) or not IsValid(ent2) then return end
 
-    if ent1:IsPlayer() and ent1.SmokeSlicerActive then
-        if ent2:IsPlayer() or ent2:IsNPC() then
-            return false
-        end
+    local function IsWindWalkCollisionTarget(ent)
+        return ent:IsPlayer()
+            or ent:IsNPC()
+            or (ent.IsNextBot and ent:IsNextBot())
+            or ent.CreepClass ~= nil
     end
 
-    if ent2:IsPlayer() and ent2.SmokeSlicerActive then
-        if ent1:IsPlayer() or ent1:IsNPC() then
-            return false
-        end
-    end
+    if ent1:IsPlayer() and ent1.SmokeSlicerActive and IsWindWalkCollisionTarget(ent2) then return false end
+    if ent2:IsPlayer() and ent2.SmokeSlicerActive and IsWindWalkCollisionTarget(ent1) then return false end
 end)
