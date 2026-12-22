@@ -402,6 +402,10 @@ function SWEP:SecondaryAttack()
     self.NextAbility = CurTime() + self.AbilityCooldown
     self:SetNextSecondaryFire(CurTime() + 0.5)
 
+    -- Wind Walk refreshes the katana attack: the next LMB can be used
+    -- immediately, regardless of its remaining cooldown.
+    self:SetNextPrimaryFire(CurTime())
+
     if SERVER then
         self:ActivateAbility(ply)
     end
