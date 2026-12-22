@@ -4,6 +4,7 @@ if SERVER then
 end
 
 SWEP.Base = "weapon_book_base_melee"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.wav"
 SWEP.PrintName = "Arcane Blade"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Other"
@@ -90,6 +91,7 @@ SWEP.RMB_AoEDamageFactor = 0.75
 -- Deploy / Holster / Initialize
 -- =========================================================
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     self:SetWeaponHoldType(self.HoldType)
     self.Weapon:SendWeaponAnim(ACT_VM_DRAW)
     self.Idle = 0
