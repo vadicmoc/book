@@ -284,7 +284,9 @@ end
 SWEP.UltSpinSpeed = 580 
 
 function SWEP:Think()
-
+    -- This SWEP overrides the base Think, so it must explicitly update
+    -- the shared directional melee state machine.
+    self:UpdateDirectionalSwing()
 
     local owner = self:GetOwner()
     if not IsValid(owner) then return end
