@@ -82,11 +82,7 @@ SWEP.Purpose      = "Forged by the ice spirits of the Frost Wastes from a shard 
 SWEP.Instructions = "Hold and move the mouse with LMB to shape the ice swing; release LMB to strike. A successful hit releases guaranteed ice orbs along the swing; RMB - Frost Path; Reload - Frost Block; Passive - Inflicts freeze; Creates Ice Statues"
 
 SWEP.ChargeTimeMax = 2.4
-SWEP.MinDamage = 18
-SWEP.MaxDamage = 24
-
 SWEP.ViewModelFOV_Default = 70
-SWEP.ViewModelFOV_Charged = 50
 
 
 function SWEP:PrimaryAttack()
@@ -101,9 +97,6 @@ function SWEP:PrimaryAttack()
 
     ply:EmitSound("physics/plaster/drywall_impact_soft3.wav", 100, 50)
 end
-SWEP.S1 = 0
-SWEP.S2 = 0
-SWEP.S3 = 0
 SWEP.S1 = 0
 SWEP.S2 = 0
 SWEP.S3 = 0
