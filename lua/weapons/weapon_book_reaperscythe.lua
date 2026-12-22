@@ -125,9 +125,9 @@ end
 SWEP.DirectionalSwingAnimationDelay = 0.2
 SWEP.DirectionalSwingMaxHoldTime = 0.8
 -- Настройки кастомного замаха:
-SWEP.DirectionalSwingLength = 90       -- дальность удара и длина воздушного следа
-SWEP.DirectionalSwingWidth = 18        -- радиус хитбокса (половина ширины в единицах Source)
-SWEP.DirectionalSwingVisualWidth = 12  -- визуальная толщина следа
+SWEP.DirectionalSwingLength = 110      -- дальность удара и длина воздушного следа (Dark Arts: 75)
+SWEP.DirectionalSwingWidth = 24        -- радиус хитбокса (Dark Arts: 14)
+SWEP.DirectionalSwingVisualWidth = 16  -- визуальная толщина следа (Dark Arts: 8)
 SWEP.DirectionalSwingColor = Color(190, 65, 225, 235)
 SWEP.DirectionalSwingRange = 70        -- резервное значение для совместимости
 SWEP.DirectionalSwingHull = 14         -- резервное значение для старых настроек
