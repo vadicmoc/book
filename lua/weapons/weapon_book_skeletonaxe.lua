@@ -141,6 +141,7 @@ self.IdleTimer = CurTime() + 1
 end
 
 function SWEP:Deploy()
+if SERVER then self:EmitSound("weapons/book_sword_draw.ogg", 75, 100) end
 self:SetWeaponHoldType( self.HoldType )
 self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 self.Idle = 0
