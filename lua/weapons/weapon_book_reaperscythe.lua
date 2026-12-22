@@ -83,7 +83,7 @@ SWEP.Primary.Automatic = false
 SWEP.LMB_Damage = 42
 SWEP.LMB_Range = 70
 SWEP.LMB_Angle = math.cos(math.rad(115)) 
-SWEP.LMB_Cooldown = 2
+SWEP.LMB_Cooldown = 1.2
 SWEP.LMB_Lunge = 300 
 
 SWEP.RMB_HeavyDamage = 64
@@ -124,13 +124,17 @@ end
 -- RMB-комбо ниже остаётся мгновенным и не требует выбора направления.
 SWEP.DirectionalSwingAnimationDelay = 0.2
 SWEP.DirectionalSwingMaxHoldTime = 0.8
-SWEP.DirectionalSwingRange = 70
-SWEP.DirectionalSwingHull = 14
+-- Настройки кастомного замаха:
+SWEP.DirectionalSwingLength = 90       -- дальность удара и длина воздушного следа
+SWEP.DirectionalSwingWidth = 18        -- радиус хитбокса (половина ширины в единицах Source)
+SWEP.DirectionalSwingVisualWidth = 12  -- визуальная толщина следа
+SWEP.DirectionalSwingColor = Color(190, 65, 225, 235)
+SWEP.DirectionalSwingRange = 70        -- резервное значение для совместимости
+SWEP.DirectionalSwingHull = 14         -- резервное значение для старых настроек
 SWEP.DirectionalSwingDamage = 42
 SWEP.DirectionalSwingForce = 1200
 SWEP.DirectionalSwingMaxAngle = 115
 SWEP.DirectionalSwingBulletFx = true
-SWEP.DirectionalSwingColor = Color(190, 65, 225, 235)
 
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
