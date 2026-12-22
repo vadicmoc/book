@@ -1398,7 +1398,7 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
         -- A click or a very small mouse movement becomes a precise thrust.
         -- It has no swept-plane tracer and gets a 15% longer trace.
         local pointAngle = Angle(endAngle.p, endAngle.y, 0)
-        local pointRange = range * (self.DirectionalSwingPointRangeMultiplier or 1.15)
+        local pointRange = range * (self.DirectionalSwingPointRangeMultiplier or 1.15) + 10
         local forward = pointAngle:Forward()
 
         local tr = util.TraceHull({

@@ -193,6 +193,10 @@ function SWEP:OnDirectionalSwingAnimation()
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 50)
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
+    self.Idle = 0
+    self.IdleTimer =
+        CurTime() + self.Owner:GetViewModel():SequenceDuration()
+
 end
 
 function SWEP:OnDirectionalSwingHit(tr, damage)
@@ -498,12 +502,7 @@ function SWEP:SpawnReloadIceBall()
         50
     )
 
- --   ply:SetAnimation(PLAYER_ATTACK1)
- --   self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 
-    self.Idle = 0
-    self.IdleTimer =
-        CurTime() + self.Owner:GetViewModel():SequenceDuration()
 
     ---------------------------------------------------------
     -- УДАЛЕНИЕ
