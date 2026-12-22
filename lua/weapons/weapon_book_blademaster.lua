@@ -4,6 +4,7 @@ if SERVER then
 end
 
 SWEP.Base = "weapon_book_base_melee"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.wav"
 SWEP.PrintName = "'Blademaster' Katana"
 
 SWEP.Purpose      = "This katana, forged by the primordial winds, was used by the champions of the highland shamanic clans. Wind Walk grants precise ghostly movement, speed, dodge chance and guaranteed critical strike. Mirror Image briefly hides you in the mirror-verse, then shatters your image into four unstable illusions."
@@ -177,6 +178,7 @@ function SWEP:PlayVoiceLine(lines)
 end
 
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     if SERVER then
         self:PlayVoiceLine(self.DrawLines)
     end
