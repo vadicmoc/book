@@ -173,10 +173,10 @@ end
 
 
 -- Ледяной эффект направленного удара.
-SWEP.DirectionalSwingLength = 128
-SWEP.DirectionalSwingCooldown = 1.12 -- 40% longer than the base 0.8s cooldown
-SWEP.DirectionalSwingWidth = 30
-SWEP.DirectionalSwingVisualWidth = 34
+SWEP.DirectionalSwingLength = 95
+SWEP.DirectionalSwingCooldown = 2 -- 40% longer than the base 0.8s cooldown
+SWEP.DirectionalSwingWidth = 32
+SWEP.DirectionalSwingVisualWidth = 48
 SWEP.DirectionalSwingSamples = 18
 SWEP.DirectionalSwingMaxAngle = 115
 SWEP.DirectionalSwingMaxHoldTime = 0.8
@@ -266,7 +266,7 @@ function SWEP:SpawnIceBallsAlongSwing(startAngle, endAngle)
     if not IsValid(ply) then return end
 
     local range = self.DirectionalSwingLength or 160
-    local spacing = 80
+    local spacing = 30
 
     -- Один снаряд на каждые 4 единицы длины трейcера.
     -- Минимум два снаряда гарантирует появление на обоих краях взмаха.
