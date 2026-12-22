@@ -296,10 +296,19 @@ function SWEP:ActivateGhost()
     end
 
     ply:EmitSound("doors/drawbridge_stop1.wav", 100, 80)
-    ApplyBookEffect(ply, "darkartscd", "Dark Arts Cooldown", 9, Color(70,70,70,255))
+    ApplyBookEffect(ply, "darkartscd", "Dark Arts Cooldown", self.GhostCooldown, Color(70,70,70,255))
 
-    timer.Simple(15, function()
-        RemoveBookEffect(ply,"darkartscd")
+    -- Сохраняем именно эту запись эффекта: старый таймер не должен
+    -- удалить индикатор нового применения способности.
+    local darkArtsCooldownEffect = ply.ActiveBookEffects
+        and ply.ActiveBookEffects["darkartscd"]
+
+    timer.Simple(self.GhostCooldown, function()
+        if not IsValid(ply) or not ply.ActiveBookEffects then return end
+
+        if ply.ActiveBookEffects["darkartscd"] == darkArtsCooldownEffect then
+            RemoveBookEffect(ply, "darkartscd")
+        end
     end)
 
     ApplyBookEffect(ply, "darkarts", "Dark Arts", 3, Color(30,30,30,255))
