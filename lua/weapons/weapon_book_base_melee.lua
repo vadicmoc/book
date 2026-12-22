@@ -1312,7 +1312,7 @@ function SWEP:UpdateDirectionalSwing()
     self:CancelDirectionalSwing()
 
     self:PerformDirectionalMelee(startAngle, currentAngle)
-    self:SetNextPrimaryFire(CurTime() + (self.LMB_Cooldown or self.Primary.Delay or 0.8))
+    self:SetNextPrimaryFire(CurTime() + (self.DirectionalSwingCooldown or self.LMB_Cooldown or self.Primary.Delay or 0.8))
 end
 
 function SWEP:PerformDirectionalMelee(startAngle, endAngle)
@@ -1380,6 +1380,14 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
                 damage = damage + (self:GetBonusDamage() or 0)
             end
 
+            -- Weapon-specific hook for effects such as critical hits.
+            local hitData
+            if self.GetDirectionalSwingDamage then
+                local modifiedDamage
+                modifiedDamage, hitData = self:GetDirectionalSwingDamage(tr, damage)
+                damage = modifiedDamage or damage
+            end
+
             self:ApplyMeleeHit(
                 tr,
                 damage,
@@ -1388,6 +1396,10 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
                 self.DirectionalSwingBulletFx or false,
                 self.DirectionalSwingDamageCustom
             )
+
+            if self.OnDirectionalSwingHit then
+                self:OnDirectionalSwingHit(tr, damage, hitData)
+            end
 
             if IsValid(tr.Entity) then
                 tr.Entity:EmitSound("weapons/knife/knife_hit1.wav", 85, 75)
