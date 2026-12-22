@@ -30,6 +30,10 @@ SWEP.UseHands = true
 SWEP.Spawnable = false
 SWEP.AdminOnly = false
 
+-- Directional melee: small/no mouse movement becomes a point strike.
+SWEP.DirectionalSwingMinAngle = 10
+SWEP.DirectionalSwingPointRangeMultiplier = 1.15
+
 SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 
@@ -1346,85 +1350,107 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
     end
 
     local origin = ply:GetShootPos()
-    -- Length controls trace reach; Range remains as a backwards-compatible fallback.
     local range = self.DirectionalSwingLength or self.DirectionalSwingRange or self.LMB_Range or 75
     local samples = math.max(2, self.DirectionalSwingSamples or 10)
-    -- Width controls the actual hitbox radius. Hull remains a fallback for older SWEP configs.
     local hull = self.DirectionalSwingWidth or self.DirectionalSwingHull or 14
     local hitEntities = {}
     local baseDamage = self.DirectionalSwingDamage or self.LMB_Damage or 20
+    local minSwingAngle = self.DirectionalSwingMinAngle or 10
+    local isPointStrike = totalAngle < minSwingAngle
+
+    local function ApplyDirectionalHit(tr)
+        if not tr.Hit or not self:IsDamageableEntity(tr.Entity) then return end
+
+        hitEntities[tr.Entity] = true
+        local damage = baseDamage
+        if self.GetBonusDamage then
+            damage = damage + (self:GetBonusDamage() or 0)
+        end
+
+        local hitData
+        if self.GetDirectionalSwingDamage then
+            local modifiedDamage
+            modifiedDamage, hitData = self:GetDirectionalSwingDamage(tr, damage)
+            damage = modifiedDamage or damage
+        end
+
+        self:ApplyMeleeHit(
+            tr,
+            damage,
+            self.DirectionalSwingForce or 600,
+            DMG_SLASH,
+            self.DirectionalSwingBulletFx or false,
+            self.DirectionalSwingDamageCustom
+        )
+
+        if self.OnDirectionalSwingHit then
+            self:OnDirectionalSwingHit(tr, damage, hitData)
+        end
+
+        if IsValid(tr.Entity) then
+            tr.Entity:EmitSound("weapons/knife/knife_hit1.wav", 85, 75)
+        end
+    end
 
     ply:LagCompensation(true)
 
-    -- Каждая выборка — отдельное направление взгляда в процессе взмаха.
-    -- Если игрок почти не двигал мышью, остаётся обычный фронтальный удар.
-    local sampleCount = totalAngle < (self.DirectionalSwingMinAngle or 2.5) and 1 or samples
-
-    for i = 0, sampleCount do
-        local fraction = sampleCount == 1 and 1 or (i / sampleCount)
-        local sampleAngle = Angle(
-            startAngle.p + math.AngleDifference(endAngle.p, startAngle.p) * fraction,
-            startAngle.y + math.AngleDifference(endAngle.y, startAngle.y) * fraction,
-            0
-        )
-        local forward = sampleAngle:Forward()
+    if isPointStrike then
+        -- A click or a very small mouse movement becomes a precise thrust.
+        -- It has no swept-plane tracer and gets a 15% longer trace.
+        local pointAngle = Angle(endAngle.p, endAngle.y, 0)
+        local pointRange = range * (self.DirectionalSwingPointRangeMultiplier or 1.15)
+        local forward = pointAngle:Forward()
 
         local tr = util.TraceHull({
             start = origin,
-            endpos = origin + forward * range,
-            filter = function(ent)
-                return ent ~= ply and not hitEntities[ent]
-            end,
+            endpos = origin + forward * pointRange,
+            filter = ply,
             mins = Vector(-hull, -hull, -hull),
             maxs = Vector(hull, hull, hull),
             mask = MASK_SHOT_HULL
         })
 
-        if tr.Hit and self:IsDamageableEntity(tr.Entity) then
-            hitEntities[tr.Entity] = true
-            local damage = baseDamage
-            if self.GetBonusDamage then
-                damage = damage + (self:GetBonusDamage() or 0)
-            end
-
-            -- Weapon-specific hook for effects such as critical hits.
-            local hitData
-            if self.GetDirectionalSwingDamage then
-                local modifiedDamage
-                modifiedDamage, hitData = self:GetDirectionalSwingDamage(tr, damage)
-                damage = modifiedDamage or damage
-            end
-
-            self:ApplyMeleeHit(
-                tr,
-                damage,
-                self.DirectionalSwingForce or 600,
-                DMG_SLASH,
-                self.DirectionalSwingBulletFx or false,
-                self.DirectionalSwingDamageCustom
+        ApplyDirectionalHit(tr)
+    else
+        -- A real mouse sweep traces a curved cutting plane and creates the air-swing visual.
+        for i = 0, samples do
+            local fraction = i / samples
+            local sampleAngle = Angle(
+                startAngle.p + math.AngleDifference(endAngle.p, startAngle.p) * fraction,
+                startAngle.y + math.AngleDifference(endAngle.y, startAngle.y) * fraction,
+                0
             )
+            local forward = sampleAngle:Forward()
 
-            if self.OnDirectionalSwingHit then
-                self:OnDirectionalSwingHit(tr, damage, hitData)
-            end
+            local tr = util.TraceHull({
+                start = origin,
+                endpos = origin + forward * range,
+                filter = function(ent)
+                    return ent ~= ply and not hitEntities[ent]
+                end,
+                mins = Vector(-hull, -hull, -hull),
+                maxs = Vector(hull, hull, hull),
+                mask = MASK_SHOT_HULL
+            })
 
-            if IsValid(tr.Entity) then
-                tr.Entity:EmitSound("weapons/knife/knife_hit1.wav", 85, 75)
-            end
+            ApplyDirectionalHit(tr)
         end
     end
 
     ply:LagCompensation(false)
 
-    -- Эффект взмаха синхронизируется для всех клиентов, даже если удар не попал.
-    net.Start("LOTB_DirectionalMeleeSwing")
-        net.WriteVector(origin)
-        net.WriteAngle(startAngle)
-        net.WriteAngle(endAngle)
-        net.WriteFloat(range)
-        net.WriteColor(self.DirectionalSwingColor or Color(190, 160, 255, 230))
-        net.WriteFloat(self.DirectionalSwingVisualWidth or self.DirectionalSwingWidth or 8)
-    net.Broadcast()
+    -- Only a real mouse sweep broadcasts the air-swing tracer.
+    self.DirectionalSwingWasPointStrike = isPointStrike
+    if not isPointStrike then
+        net.Start("LOTB_DirectionalMeleeSwing")
+            net.WriteVector(origin)
+            net.WriteAngle(startAngle)
+            net.WriteAngle(endAngle)
+            net.WriteFloat(range)
+            net.WriteColor(self.DirectionalSwingColor or Color(190, 160, 255, 230))
+            net.WriteFloat(self.DirectionalSwingVisualWidth or self.DirectionalSwingWidth or 8)
+        net.Broadcast()
+    end
 
     self.Idle = 0
     if IsValid(ply:GetViewModel()) then
@@ -1434,8 +1460,9 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
     if self.OnDirectionalSwingComplete then
         self:OnDirectionalSwingComplete(startAngle, endAngle)
     end
-end
 
+    self.DirectionalSwingWasPointStrike = nil
+end
 if CLIENT then
     local directionalSlashes = {}
     local directionalSlashMaterial = Material("trails/laser")
