@@ -862,7 +862,7 @@ end
 --   damage    — число
 --   force     — сила отбрасывания (по умолчанию 400)
 --   dmgType   — тип урона (по умолчанию DMG_SLASH)
-function SWEP:ApplyMeleeHit(tr, damage, force, dmgType, bulletFx)
+function SWEP:ApplyMeleeHit(tr, damage, force, dmgType, bulletFx, damageCustom)
     if not tr or not tr.Hit then return end
 
     local ply = self:GetOwner()
@@ -887,6 +887,7 @@ function SWEP:ApplyMeleeHit(tr, damage, force, dmgType, bulletFx)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(dmgType or DMG_SLASH)
+        if damageCustom then dmg:SetDamageCustom(damageCustom) end
         if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(tr.HitPos)
         dmg:SetDamageForce(ply:GetAimVector() * (force or 400))
@@ -1214,4 +1215,219 @@ local function IsValidTarget(ent, self)
     end
 
     return false
+end
+
+-- =========================================================
+-- DIRECTIONAL MELEE SWING
+-- Удержание ЛКМ записывает траекторию взгляда; отпускание
+-- выполняет серию hull-trace по этой траектории.
+-- =========================================================
+if SERVER then
+    util.AddNetworkString("LOTB_DirectionalMeleeSwing")
+end
+
+SWEP.DirectionalSwingSamples = 10
+SWEP.DirectionalSwingHull = 14
+SWEP.DirectionalSwingMinAngle = 2.5
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingRange = 75
+SWEP.DirectionalSwingDamage = 20
+SWEP.DirectionalSwingForce = 600
+SWEP.DirectionalSwingColor = Color(190, 160, 255, 230)
+
+function SWEP:StartDirectionalSwing()
+    local ply = self:GetOwner()
+    if not IsValid(ply) or self.DirectionalSwingActive then return false end
+
+    self.DirectionalSwingActive = true
+    self.DirectionalSwingStartAngle = ply:EyeAngles()
+    self.DirectionalSwingLastAngle = ply:EyeAngles()
+    self.DirectionalSwingStartTime = CurTime()
+    return true
+end
+
+function SWEP:CancelDirectionalSwing()
+    self.DirectionalSwingActive = nil
+    self.DirectionalSwingStartAngle = nil
+    self.DirectionalSwingLastAngle = nil
+end
+
+function SWEP:UpdateDirectionalSwing()
+    if not SERVER or not self.DirectionalSwingActive then return end
+
+    local ply = self:GetOwner()
+    if not IsValid(ply) or ply:GetActiveWeapon() ~= self then
+        self:CancelDirectionalSwing()
+        return
+    end
+
+    local currentAngle = ply:EyeAngles()
+    self.DirectionalSwingLastAngle = currentAngle
+
+    if ply:KeyDown(IN_ATTACK) then return end
+
+    local startAngle = self.DirectionalSwingStartAngle or currentAngle
+    self:CancelDirectionalSwing()
+
+    self:PerformDirectionalMelee(startAngle, currentAngle)
+    self:SetNextPrimaryFire(CurTime() + (self.LMB_Cooldown or self.Primary.Delay or 0.8))
+end
+
+function SWEP:PerformDirectionalMelee(startAngle, endAngle)
+    if not SERVER then return end
+
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
+
+    local yawDelta = math.AngleDifference(endAngle.y, startAngle.y)
+    local pitchDelta = math.AngleDifference(endAngle.p, startAngle.p)
+    local totalAngle = math.sqrt(yawDelta * yawDelta + pitchDelta * pitchDelta)
+    local maxAngle = self.DirectionalSwingMaxAngle or 115
+
+    if totalAngle > maxAngle then
+        local scale = maxAngle / totalAngle
+        yawDelta = yawDelta * scale
+        pitchDelta = pitchDelta * scale
+        endAngle = Angle(
+            startAngle.p + pitchDelta,
+            startAngle.y + yawDelta,
+            endAngle.r
+        )
+        totalAngle = maxAngle
+    end
+
+    local origin = ply:GetShootPos()
+    local range = self.DirectionalSwingRange or self.LMB_Range or 75
+    local samples = math.max(2, self.DirectionalSwingSamples or 10)
+    local hull = self.DirectionalSwingHull or 14
+    local hitEntities = {}
+    local baseDamage = self.DirectionalSwingDamage or self.LMB_Damage or 20
+
+    ply:LagCompensation(true)
+
+    -- Каждая выборка — отдельное направление взгляда в процессе взмаха.
+    -- Если игрок почти не двигал мышью, остаётся обычный фронтальный удар.
+    local sampleCount = totalAngle < (self.DirectionalSwingMinAngle or 2.5) and 1 or samples
+
+    for i = 0, sampleCount do
+        local fraction = sampleCount == 1 and 1 or (i / sampleCount)
+        local sampleAngle = Angle(
+            startAngle.p + math.AngleDifference(endAngle.p, startAngle.p) * fraction,
+            startAngle.y + math.AngleDifference(endAngle.y, startAngle.y) * fraction,
+            0
+        )
+        local forward = sampleAngle:Forward()
+
+        local tr = util.TraceHull({
+            start = origin,
+            endpos = origin + forward * range,
+            filter = function(ent)
+                return ent ~= ply and not hitEntities[ent]
+            end,
+            mins = Vector(-hull, -hull, -hull),
+            maxs = Vector(hull, hull, hull),
+            mask = MASK_SHOT_HULL
+        })
+
+        if tr.Hit and self:IsDamageableEntity(tr.Entity) then
+            hitEntities[tr.Entity] = true
+            local damage = baseDamage
+            if self.GetBonusDamage then
+                damage = damage + (self:GetBonusDamage() or 0)
+            end
+
+            self:ApplyMeleeHit(
+                tr,
+                damage,
+                self.DirectionalSwingForce or 600,
+                DMG_SLASH,
+                false,
+                self.DirectionalSwingDamageCustom
+            )
+
+            if IsValid(tr.Entity) then
+                tr.Entity:EmitSound("weapons/knife/knife_hit1.wav", 85, 75)
+            end
+        end
+    end
+
+    ply:LagCompensation(false)
+
+    -- Эффект взмаха синхронизируется для всех клиентов, даже если удар не попал.
+    net.Start("LOTB_DirectionalMeleeSwing")
+        net.WriteVector(origin)
+        net.WriteAngle(startAngle)
+        net.WriteAngle(endAngle)
+        net.WriteFloat(range)
+        net.WriteColor(self.DirectionalSwingColor or Color(190, 160, 255, 230))
+    net.Broadcast()
+
+    self.Idle = 0
+    if IsValid(ply:GetViewModel()) then
+        self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
+    end
+end
+
+if CLIENT then
+    local directionalSlashes = {}
+    local directionalSlashMaterial = Material("trails/laser")
+
+    net.Receive("LOTB_DirectionalMeleeSwing", function()
+        directionalSlashes[#directionalSlashes + 1] = {
+            origin = net.ReadVector(),
+            startAngle = net.ReadAngle(),
+            endAngle = net.ReadAngle(),
+            range = net.ReadFloat(),
+            color = net.ReadColor(),
+            startTime = CurTime(),
+            duration = 0.22
+        }
+    end)
+
+    hook.Add("PostDrawTranslucentRenderables", "LOTB_DirectionalMeleeSwing_Render", function()
+        if #directionalSlashes == 0 then return end
+
+        render.SetMaterial(directionalSlashMaterial)
+
+        for index = #directionalSlashes, 1, -1 do
+            local slash = directionalSlashes[index]
+            local progress = (CurTime() - slash.startTime) / slash.duration
+
+            if progress >= 1 then
+                table.remove(directionalSlashes, index)
+                continue
+            end
+
+            local alpha = math.floor((1 - progress) * slash.color.a)
+            local previous
+            local steps = 18
+
+            for step = 0, steps do
+                local fraction = step / steps
+                local ang = Angle(
+                    slash.startAngle.p + math.AngleDifference(slash.endAngle.p, slash.startAngle.p) * fraction,
+                    slash.startAngle.y + math.AngleDifference(slash.endAngle.y, slash.startAngle.y) * fraction,
+                    0
+                )
+                local pos = slash.origin + ang:Forward() * slash.range
+
+                -- Небольшой изгиб и затухание превращают линию в воздушный серп.
+                pos = pos + Vector(0, 0, math.sin(fraction * math.pi) * 5)
+
+                if previous then
+                    local col = Color(slash.color.r, slash.color.g, slash.color.b, alpha)
+                    render.DrawBeam(previous, pos, 8 * (1 - progress) + 1, 0, 1, col)
+                    render.DrawBeam(
+                        previous + Vector(0, 0, 2),
+                        pos + Vector(0, 0, 2),
+                        2.5 * (1 - progress) + 0.5,
+                        0, 1,
+                        Color(235, 220, 255, math.floor(alpha * 0.75))
+                    )
+                end
+
+                previous = pos
+            end
+        end
+    end)
 end
