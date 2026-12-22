@@ -942,7 +942,7 @@ end
 --   damage  — число
 --   force   — сила
 --   onHit   — необязательный коллбэк(ent, dir, damage) — вызывается для каждой цели
-function SWEP:ApplyConeHit(range, angle, damage, force, onHit, bulletFx)
+function SWEP:ApplyConeHit(range, angle, damage, force, onHit, bulletFx, playerForceScale)
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
@@ -1013,7 +1013,11 @@ function SWEP:ApplyConeHit(range, angle, damage, force, onHit, bulletFx)
             if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             -- Бьём по центру, чтобы эффекты попадали в модель
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
-            dmg:SetDamageForce(hit.dir * (force or 800))
+            local appliedForce = force or 800
+            if ent:IsPlayer() and playerForceScale then
+                appliedForce = appliedForce * playerForceScale
+            end
+            dmg:SetDamageForce(hit.dir * appliedForce)
             ent:TakeDamageInfo(dmg)
         end
 
