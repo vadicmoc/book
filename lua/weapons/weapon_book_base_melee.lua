@@ -1335,9 +1335,11 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
     end
 
     local origin = ply:GetShootPos()
-    local range = self.DirectionalSwingRange or self.LMB_Range or 75
+    -- Length controls trace reach; Range remains as a backwards-compatible fallback.
+    local range = self.DirectionalSwingLength or self.DirectionalSwingRange or self.LMB_Range or 75
     local samples = math.max(2, self.DirectionalSwingSamples or 10)
-    local hull = self.DirectionalSwingHull or 14
+    -- Width controls the actual hitbox radius. Hull remains a fallback for older SWEP configs.
+    local hull = self.DirectionalSwingWidth or self.DirectionalSwingHull or 14
     local hitEntities = {}
     local baseDamage = self.DirectionalSwingDamage or self.LMB_Damage or 20
 
@@ -1398,6 +1400,7 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
         net.WriteAngle(endAngle)
         net.WriteFloat(range)
         net.WriteColor(self.DirectionalSwingColor or Color(190, 160, 255, 230))
+        net.WriteFloat(self.DirectionalSwingVisualWidth or self.DirectionalSwingWidth or 8)
     net.Broadcast()
 
     self.Idle = 0
@@ -1421,6 +1424,7 @@ if CLIENT then
             endAngle = net.ReadAngle(),
             range = net.ReadFloat(),
             color = net.ReadColor(),
+            width = net.ReadFloat(),
             startTime = CurTime(),
             duration = 0.22
         }
@@ -1443,6 +1447,7 @@ if CLIENT then
             local alpha = math.floor((1 - progress) * slash.color.a)
             local previous
             local steps = 18
+            local beamWidth = slash.width or 8
 
             for step = 0, steps do
                 local fraction = step / steps
@@ -1458,11 +1463,11 @@ if CLIENT then
 
                 if previous then
                     local col = Color(slash.color.r, slash.color.g, slash.color.b, alpha)
-                    render.DrawBeam(previous, pos, 8 * (1 - progress) + 1, 0, 1, col)
+                    render.DrawBeam(previous, pos, beamWidth * (1 - progress) + 1, 0, 1, col)
                     render.DrawBeam(
                         previous + Vector(0, 0, 2),
                         pos + Vector(0, 0, 2),
-                        2.5 * (1 - progress) + 0.5,
+                        math.max(0.5, beamWidth * 0.31) * (1 - progress) + 0.5,
                         0, 1,
                         Color(235, 220, 255, math.floor(alpha * 0.75))
                     )
