@@ -174,6 +174,7 @@ end
 
 -- Ледяной эффект направленного удара.
 SWEP.DirectionalSwingLength = 95
+SWEP.DirectionalSwingMinProjectileAngle = 10 -- Minimum camera movement required to release ice orbs
 SWEP.DirectionalSwingCooldown = 2 -- 40% longer than the base 0.8s cooldown
 SWEP.DirectionalSwingWidth = 32
 SWEP.DirectionalSwingVisualWidth = 48
@@ -190,6 +191,7 @@ function SWEP:OnDirectionalSwingAnimation()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
+    ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 70)
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
 end
@@ -220,12 +222,18 @@ function SWEP:OnDirectionalSwingComplete(startAngle, endAngle)
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    -- Ice orbs are released after every completed swing, even on a miss.
     if self.DirectionalSwingHit then
         ply:EmitSound("weapons/DeathKnight_DeathpactCaster.ogg", 100, 100)
     end
 
-    self:SpawnIceBallsAlongSwing(startAngle, endAngle)
+    -- Do not release ice orbs from a nearly stationary point-click.
+    local yawDelta = math.AngleDifference(endAngle.y, startAngle.y)
+    local pitchDelta = math.AngleDifference(endAngle.p, startAngle.p)
+    local swingAngle = math.sqrt(yawDelta * yawDelta + pitchDelta * pitchDelta)
+
+    if swingAngle >= (self.DirectionalSwingMinProjectileAngle or 10) then
+        self:SpawnIceBallsAlongSwing(startAngle, endAngle)
+    end
 
     self.DirectionalSwingHit = false
     self.ViewModelFOV = self.ViewModelFOV_Default or 70
