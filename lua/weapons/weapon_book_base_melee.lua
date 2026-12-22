@@ -1243,8 +1243,8 @@ end
 -- =========================================================
 if SERVER then
     util.AddNetworkString("LOTB_DirectionalMeleeSwing")
-end
     util.AddNetworkString("LOTB_DeathGripLightning")
+end
 
 SWEP.DirectionalSwingSamples = 10
 SWEP.DirectionalSwingHull = 14
