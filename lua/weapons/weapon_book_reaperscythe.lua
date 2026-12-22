@@ -120,42 +120,64 @@ function SWEP:DoScytheSlash(damage, range, dot, launch)
         true  -- bulletFx: рана через FireBullets
     )
 end
+-- Первый удар (ЛКМ) использует направленный замах из weapon_book_base_melee.
+-- RMB-комбо ниже остаётся мгновенным и не требует выбора направления.
+SWEP.DirectionalSwingAnimationDelay = 0.2
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+SWEP.DirectionalSwingRange = 70
+SWEP.DirectionalSwingHull = 14
+SWEP.DirectionalSwingDamage = 42
+SWEP.DirectionalSwingForce = 1200
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingBulletFx = true
+SWEP.DirectionalSwingColor = Color(190, 65, 225, 235)
+
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextPrimaryFire() then return end
-	if self.IsUlting then return end
+    if self.IsUlting or self.DirectionalSwingActive then return end
+
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    self:SetNextPrimaryFire(CurTime() + self.LMB_Cooldown)
+    if not self:StartDirectionalSwing() then return end
 
-    self.LastLMBTime = CurTime()
+    -- Блокируем повторный ЛКМ на время подготовки взмаха.
+    self:SetNextPrimaryFire(CurTime() + self.DirectionalSwingMaxHoldTime)
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 100, 80)
-						                        ply:ViewPunch(Angle(math.Rand(-10,10), math.Rand(-50,10), math.Rand(-10,10)))
+    ply:ViewPunch(Angle(
+        math.Rand(-10, 10),
+        math.Rand(-50, 10),
+        math.Rand(-10, 10)
+    ))
 
+    -- Сохраняем характерный рывок косы, но выполняем его вместе с анимацией.
     ply:SetVelocity(ply:GetAimVector() * self.LMB_Lunge)
 
-    if SERVER then
-        self:DoScytheSlash(
-            self.LMB_Damage,
-            self.LMB_Range,
-            self.LMB_Angle,
-            false
-        )
+    self.Idle = 0
+    if IsValid(ply:GetViewModel()) then
+        self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
     end
-	
-	
-self.Idle = 0
-self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
+end
+
+function SWEP:OnDirectionalSwingComplete()
+    -- Окно RMB-комбо начинается после фактического завершения замаха,
+    -- а не в момент нажатия ЛКМ.
+    self.LastLMBTime = CurTime()
 end
 
 function SWEP:SecondaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextSecondaryFire() then return end
-	if self.IsUlting then return end
+    if self.IsUlting or self.DirectionalSwingActive then return end
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
