@@ -1259,6 +1259,8 @@ function SWEP:CancelDirectionalSwing()
     self.DirectionalSwingActive = nil
     self.DirectionalSwingStartAngle = nil
     self.DirectionalSwingLastAngle = nil
+    self.DirectionalSwingStartTime = nil
+    self.DirectionalSwingAnimationPlayed = nil
 end
 
 function SWEP:UpdateDirectionalSwing()
@@ -1273,7 +1275,23 @@ function SWEP:UpdateDirectionalSwing()
     local currentAngle = ply:EyeAngles()
     self.DirectionalSwingLastAngle = currentAngle
 
-    if ply:KeyDown(IN_ATTACK) then return end
+    local elapsed = CurTime() - (self.DirectionalSwingStartTime or CurTime())
+    local isHolding = ply:KeyDown(IN_ATTACK)
+    local maxHoldTime = self.DirectionalSwingMaxHoldTime or 0.8
+    local animationDelay = self.DirectionalSwingAnimationDelay or 0.2
+
+    -- Анимация запускается через 0.2 секунды удержания.
+    -- Если игрок отпустил ЛКМ раньше, запускаем её непосредственно перед ударом.
+    if not self.DirectionalSwingAnimationPlayed
+        and (elapsed >= animationDelay or not isHolding) then
+        self.DirectionalSwingAnimationPlayed = true
+        if self.OnDirectionalSwingAnimation then
+            self:OnDirectionalSwingAnimation()
+        end
+    end
+
+    -- Удар выполняется при отпускании ЛКМ либо автоматически по истечении 0.8 сек.
+    if isHolding and elapsed < maxHoldTime then return end
 
     local startAngle = self.DirectionalSwingStartAngle or currentAngle
     self:CancelDirectionalSwing()
