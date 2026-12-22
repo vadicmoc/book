@@ -144,6 +144,11 @@ SWEP.ChargeMaxRange = 180
 
 SWEP.LMB_Cooldown = 0.25
 
+-- Удержание ЛКМ дольше этого времени переключает атаку на направленный взмах.
+SWEP.DirectionalSwingInputDelay = 0.18
+SWEP.DirectionalSwingMinAngle = 0 -- любое удержание считается взмахом, даже без движения мыши
+SWEP.DirectionalSwingDamageMultiplier = 1.15
+
 
 SWEP.Primary.Ammo = "none"
 SWEP.Secondary.Ammo = "none"
@@ -222,6 +227,44 @@ function SWEP:ResetCombo()
 
 end
 
+
+-- =========================================================
+-- BLOODTHIRST DIRECTIONAL SWING
+-- =========================================================
+
+function SWEP:GetDirectionalSwingDamage(tr, damage)
+    local ent = tr.Entity
+    local healthBefore = IsValid(ent) and ent.Health and ent:Health() or 0
+    return damage * (self.DirectionalSwingDamageMultiplier or 1.15), {
+        healthBefore = healthBefore
+    }
+end
+
+function SWEP:OnDirectionalSwingHit(tr, damage, hitData)
+    if not SERVER then return end
+
+    local ent = tr.Entity
+    local ply = self:GetOwner()
+    if not IsValid(ent) or not IsValid(ply) then return end
+    if not BloodthirstCanGenerateLeech(ent) then return end
+
+    local healthBefore = hitData and hitData.healthBefore or 0
+    local healthAfter = ent.Health and ent:Health() or healthBefore
+    local actualDamage = math.max(healthBefore - healthAfter, 0)
+
+    if actualDamage > 0 and AddBloodLeechFromDamage then
+        AddBloodLeechFromDamage(ply, actualDamage)
+    end
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
+
+    ply:SetAnimation(PLAYER_ATTACK1)
+    self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+    ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 65)
+end
 
 -- =========================================================
 -- NORMAL SLASH
@@ -475,33 +518,18 @@ end
 -- =========================================================
 
 function SWEP:PrimaryAttack()
-
     if not IsFirstTimePredicted() then return end
 
     local ply = self:GetOwner()
+    if not IsValid(ply) or ply.GhostActive then return end
+    if CurTime() < self:GetNextPrimaryFire() then return end
 
-    if not IsValid(ply) then return end
-    if ply.GhostActive then return end
-
-
-    -- Не позволяем начать новую атаку
-    -- пока предыдущая полностью не закончилась.
-    if CurTime() < self:GetNextPrimaryFire() then
-        return
-    end
-
-
-    -- Начинаем отслеживать удержание ЛКМ.
-    self.Charging = true
-    self.ChargeStart = CurTime()
-    self.ChargeReleased = false
-
-    -- Очень маленький initial cooldown.
-    -- Реальная атака будет выпущена в Think.
-    self:SetNextPrimaryFire(
-        CurTime() + 0.05
-    )
-
+    -- Короткое нажатие станет комбо-ударом.
+    -- Если ЛКМ удерживается дольше порога, запускаем направленный взмах.
+    self.BloodthirstPendingAttack = true
+    self.BloodthirstAttackStart = CurTime()
+    self.BloodthirstSwingStartAngle = ply:EyeAngles()
+    self:SetNextPrimaryFire(CurTime() + 0.05)
 end
 
 
@@ -516,7 +544,30 @@ function SWEP:Think()
     end
 
     local ply = self:GetOwner()
-	
+
+    -- Выбор режима атаки: короткий клик = комбо, удержание = взмах.
+    if self.BloodthirstPendingAttack then
+        local heldTime = CurTime() - (self.BloodthirstAttackStart or CurTime())
+
+        if not ply:KeyDown(IN_ATTACK) then
+            self.BloodthirstPendingAttack = nil
+            self.BloodthirstAttackStart = nil
+            if SERVER then
+                self:PerformPrimaryAttack(0)
+            end
+        elseif heldTime >= (self.DirectionalSwingInputDelay or 0.18) then
+            self.BloodthirstPendingAttack = nil
+            self.BloodthirstAttackStart = nil
+            self.DirectionalSwingLength = self.LMB_Range * 1.15
+            self:StartDirectionalSwing()
+        end
+    end
+
+    -- Базовый directional melee сам завершит взмах при отпускании ЛКМ.
+    if self.DirectionalSwingActive then
+        self:UpdateDirectionalSwing()
+    end
+
     -- =====================================================
     -- ЗАРЯД
     -- =====================================================
@@ -739,47 +790,8 @@ function SWEP:PerformPrimaryAttack(heldTime)
     end
 
 
-    -- =====================================================
-    -- CHARGED ATTACK
-    -- =====================================================
-
-    if heldTime >= self.ChargeStartTime then
-
-        -- Заряженный удар полностью ломает старое комбо.
-        self:ResetCombo()
-
-      ply:SetAnimation(PLAYER_ATTACK1)
-
-        self:SendWeaponAnim(
-            ACT_VM_PRIMARYATTACK
-        )
-
-        ply:EmitSound(
-            "weapons/iceaxe/iceaxe_swing1.wav",
-            90,
-            55
-        )
-
-        ply:ViewPunch(
-            Angle(
-                math.Rand(-5,5),
-                math.Rand(-5,5),
-                math.Rand(-5,5)
-            )
-        )
-
-        self:DoChargedSlash(
-            heldTime
-        )
-
-        self:SetNextPrimaryFire(
-            CurTime() +
-            self.ComboFinishCooldown
-        )
-
-        return
-    end
-
+    -- Длинное удержание теперь обрабатывается directional swing в Think.
+    -- Эта функция вызывается только для коротких нажатий.
 
     -- =====================================================
     -- ОЧЕНЬ БЫСТРЫЙ КЛИК = ОБЫЧНЫЙ КОМБО-УДАР
