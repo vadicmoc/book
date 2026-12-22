@@ -7,6 +7,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Buster' Mane Ax"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
 
@@ -623,7 +624,7 @@ self:SetWeaponHoldType( self.HoldType )
 self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 self.Idle = 0
 self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
-    self:EmitSound("weapons/buster/snd_weaponpull.wav", 100, 100) 
+    self:EmitSound("weapons/book_sword_draw.ogg", 75, 100) 
 
 return true
 end
