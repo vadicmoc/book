@@ -1,6 +1,7 @@
 AddCSLuaFile()
 
 SWEP.Base = "weapon_book_base_melee"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.wav"
 SWEP.PrintName = "'Frostmourne' Runeblade"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
@@ -968,6 +969,7 @@ function SWEP:SummonSkeletons()
 			end)
 end
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
