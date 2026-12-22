@@ -191,7 +191,7 @@ function SWEP:OnDirectionalSwingAnimation()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 70)
+    ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 50)
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
 end
@@ -274,7 +274,7 @@ function SWEP:SpawnIceBallsAlongSwing(startAngle, endAngle)
     if not IsValid(ply) then return end
 
     local range = self.DirectionalSwingLength or 160
-    local spacing = 30
+    local spacing = 25
 
     -- Один снаряд на каждые 4 единицы длины трейcера.
     -- Минимум два снаряда гарантирует появление на обоих краях взмаха.
