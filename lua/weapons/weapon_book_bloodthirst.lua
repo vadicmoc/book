@@ -558,6 +558,8 @@ function SWEP:Think()
         elseif heldTime >= (self.DirectionalSwingInputDelay or 0.18) then
             self.BloodthirstPendingAttack = nil
             self.BloodthirstAttackStart = nil
+            -- Отдельный взмах не продолжает и не продвигает комбо.
+            self:ResetCombo()
             self.DirectionalSwingLength = self.LMB_Range * 1.15
             self:StartDirectionalSwing()
         end
