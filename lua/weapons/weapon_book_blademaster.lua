@@ -124,6 +124,19 @@ SWEP.SpeedBonus = 350
 SWEP.CritChance = 0.15
 SWEP.CritMultiplier = 2.5
 
+-- Directional katana swing
+SWEP.DirectionalSwingLength = 150
+SWEP.DirectionalSwingWidth = 8
+SWEP.DirectionalSwingVisualWidth = 22
+SWEP.DirectionalSwingSamples = 14
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+SWEP.DirectionalSwingAnimationDelay = 0.2
+SWEP.DirectionalSwingDamage = SWEP.Primary.Damage
+SWEP.DirectionalSwingForce = 900
+SWEP.DirectionalSwingBulletFx = true
+SWEP.DirectionalSwingColor = Color(255, 190, 45, 245)
+
 SWEP.VoiceCooldown = 5
 
 SWEP.DrawLines = {
@@ -182,29 +195,82 @@ function SWEP:PrimaryAttack()
     local ply = self:GetOwner()
     if not IsFirstTimePredicted() then return end
     if not IsValid(ply) then return end
+    if self.DirectionalSwingActive then return end
 
     local wasInWindWalk = ply.SmokeSlicerActive == true
+    self.DirectionalSwingGuaranteedCrit = wasInWindWalk
+    self.DirectionalSwingCooldown = wasInWindWalk and 1.2 or self.Primary.Delay
 
-    if wasInWindWalk then
-        self:SetNextPrimaryFire(CurTime() + 1.2)
-    else
-        self:SetNextPrimaryFire(CurTime() + self.Primary.Delay)
-    end
+    if not self:StartDirectionalSwing() then return end
+
+    -- Prevent repeated input while the player is preparing the swing.
+    self:SetNextPrimaryFire(CurTime() + (self.DirectionalSwingMaxHoldTime or 0.8))
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 100, 75)
-    ply:ViewPunch(Angle(math.Rand(-25,5), math.Rand(-5,30), math.Rand(-10,10)))
-
-    if SERVER then
-        self:DoVerticalSlash(wasInWindWalk)
-        if wasInWindWalk then
-            self:DeactivateAbility(ply)
-        end
-    end
+    ply:ViewPunch(Angle(math.Rand(-25, 5), math.Rand(-5, 30), math.Rand(-10, 10)))
 
     self.Idle = 0
-    self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
+    local vm = ply:GetViewModel()
+    if IsValid(vm) then
+        self.IdleTimer = CurTime() + vm:SequenceDuration()
+    end
+end
+
+function SWEP:GetDirectionalSwingDamage(tr, damage)
+    local isCrit = self.DirectionalSwingGuaranteedCrit
+        or math.Rand(0, 1) <= (self.CritChance or 0.15)
+
+    if isCrit then
+        return damage * (self.CritMultiplier or 2.5), { isCrit = true }
+    end
+
+    return damage, { isCrit = false }
+end
+
+function SWEP:OnDirectionalSwingHit(tr, damage, hitData)
+    local ply = self:GetOwner()
+    local ent = tr.Entity
+    if not IsValid(ent) or not IsValid(ply) then return end
+
+    if hitData and hitData.isCrit then
+        for c = 1, 20 do
+            timer.Simple(c * 0.02, function()
+                if not IsValid(ent) then return end
+                local effectdata = EffectData()
+                effectdata:SetOrigin(ent:WorldSpaceCenter() + VectorRand() * 20)
+                effectdata:SetNormal(VectorRand():GetNormalized())
+                effectdata:SetScale(120)
+                util.Effect("BloodImpact", effectdata, true, true)
+            end)
+        end
+
+        ply:ViewPunch(Angle(math.Rand(-45, -25), math.Rand(-5, 30), math.Rand(-10, 10)))
+        self:PlayVoiceLine(self.CritLines)
+    end
+
+    timer.Simple(0, function()
+        if not IsValid(ent) or not IsValid(ply) then return end
+        if ent.Health and ent:Health() <= 0 and math.Rand(0, 1) <= 0.33 then
+            if IsValid(self) then self:PlayVoiceLine(self.KillLines) end
+        end
+    end)
+end
+
+function SWEP:OnDirectionalSwingComplete()
+    local ply = self:GetOwner()
+    if IsValid(ply) and self.DirectionalSwingGuaranteedCrit and SERVER then
+        self:DeactivateAbility(ply)
+    end
+
+    self.DirectionalSwingGuaranteedCrit = nil
+    self.DirectionalSwingCooldown = nil
 end
 
 if SERVER then
