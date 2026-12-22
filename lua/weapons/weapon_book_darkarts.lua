@@ -822,14 +822,24 @@ end)
 hook.Add("ShouldCollide", "GhostForm_NoPlayerCollision", function(ent1, ent2)
     if not IsValid(ent1) or not IsValid(ent2) then return end
 
+    -- Dota creeps are NextBots, not regular NPCs. Let Shadow Form pass
+    -- through creeps explicitly, while keeping world and prop collisions intact.
+    local function IsDotaCreep(ent)
+        if not IsValid(ent) then return false end
+        if ent.CreepClass ~= nil then return true end
+
+        local class = ent:GetClass()
+        return string.StartWith(class, "book_dota_creep_")
+    end
+
     if ent1:IsPlayer() and ent1.GhostActive then
-        if ent2:IsPlayer() or ent2:IsNPC() then
+        if ent2:IsPlayer() or ent2:IsNPC() or IsDotaCreep(ent2) then
             return false
         end
     end
 
     if ent2:IsPlayer() and ent2.GhostActive then
-        if ent1:IsPlayer() or ent1:IsNPC() then
+        if ent1:IsPlayer() or ent1:IsNPC() or IsDotaCreep(ent1) then
             return false
         end
     end
