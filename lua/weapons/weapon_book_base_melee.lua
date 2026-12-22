@@ -1379,7 +1379,7 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
                 damage,
                 self.DirectionalSwingForce or 600,
                 DMG_SLASH,
-                false,
+                self.DirectionalSwingBulletFx or false,
                 self.DirectionalSwingDamageCustom
             )
 
@@ -1403,6 +1403,10 @@ function SWEP:PerformDirectionalMelee(startAngle, endAngle)
     self.Idle = 0
     if IsValid(ply:GetViewModel()) then
         self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
+    end
+
+    if self.OnDirectionalSwingComplete then
+        self:OnDirectionalSwingComplete(startAngle, endAngle)
     end
 end
 
