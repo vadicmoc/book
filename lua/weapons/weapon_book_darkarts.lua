@@ -188,6 +188,9 @@ function SWEP:DoSimpleSlash()
     end
 end
 
+SWEP.DirectionalSwingAnimationDelay = 0.2
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextPrimaryFire() then return end
@@ -198,8 +201,13 @@ function SWEP:PrimaryAttack()
 
     if not self:StartDirectionalSwing() then return end
 
-    -- Блокируем повторный запуск, пока ЛКМ удерживается и выбирается траектория.
-    self:SetNextPrimaryFire(CurTime() + (self.LMB_Cooldown or 0.8))
+    -- Блокируем повторный запуск на всё время выбора направления.
+    self:SetNextPrimaryFire(CurTime() + (self.DirectionalSwingMaxHoldTime or 0.8))
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
