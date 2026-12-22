@@ -173,7 +173,8 @@ end
 
 
 -- Ледяной эффект направленного удара.
-SWEP.DirectionalSwingLength = 160
+SWEP.DirectionalSwingLength = 128
+SWEP.DirectionalSwingCooldown = 1.12 -- 40% longer than the base 0.8s cooldown
 SWEP.DirectionalSwingWidth = 30
 SWEP.DirectionalSwingVisualWidth = 34
 SWEP.DirectionalSwingSamples = 18
@@ -219,10 +220,12 @@ function SWEP:OnDirectionalSwingComplete(startAngle, endAngle)
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
+    -- Ice orbs are released after every completed swing, even on a miss.
     if self.DirectionalSwingHit then
         ply:EmitSound("weapons/DeathKnight_DeathpactCaster.ogg", 100, 100)
-        self:SpawnIceBallsAlongSwing(startAngle, endAngle)
     end
+
+    self:SpawnIceBallsAlongSwing(startAngle, endAngle)
 
     self.DirectionalSwingHit = false
     self.ViewModelFOV = self.ViewModelFOV_Default or 70
