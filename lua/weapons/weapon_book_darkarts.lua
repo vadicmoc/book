@@ -69,6 +69,12 @@ SWEP.LMB_Damage   = 24
 SWEP.LMB_Range    = 75
 SWEP.LMB_Angle    = math.cos(math.rad(20))
 SWEP.LMB_Cooldown = 0.8
+SWEP.DirectionalSwingRange = 75
+SWEP.DirectionalSwingHull = 14
+SWEP.DirectionalSwingDamage = 24
+SWEP.DirectionalSwingForce = 600
+SWEP.DirectionalSwingDamageCustom = 666000
+SWEP.DirectionalSwingColor = Color(105, 35, 155, 235)
 SWEP.MarkMultiplier = 1.5
 SWEP.RMB_DashPower    = 1500
 SWEP.RMB_Cooldown     = 2
@@ -185,20 +191,20 @@ end
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextPrimaryFire() then return end
+    if self.DirectionalSwingActive then return end
 
     local ply = self:GetOwner()
-    if not IsValid(ply) then return end
-	if ply.GhostActive then return end
-    self:SetNextPrimaryFire(CurTime() + self.LMB_Cooldown)
+    if not IsValid(ply) or ply.GhostActive then return end
+
+    if not self:StartDirectionalSwing() then return end
+
+    -- Блокируем повторный запуск, пока ЛКМ удерживается и выбирается траектория.
+    self:SetNextPrimaryFire(CurTime() + (self.LMB_Cooldown or 0.8))
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 70)
-    ply:ViewPunch(Angle(math.Rand(-10,10), math.Rand(-10,10), math.Rand(-10,10)))
-
-    if SERVER then
-        self:DoSimpleSlash()
-    end
+    ply:ViewPunch(Angle(math.Rand(-3,3), math.Rand(-3,3), math.Rand(-3,3)))
 end
 
 function SWEP:SecondaryAttack()
@@ -667,6 +673,10 @@ end
 function SWEP:Think()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
+
+    -- Обновление направления и завершение взмаха при отпускании ЛКМ.
+    self:UpdateDirectionalSwing()
+
     if not ply.GhostActive then return end
 
     local radius = 60
