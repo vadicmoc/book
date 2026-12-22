@@ -1244,6 +1244,7 @@ end
 if SERVER then
     util.AddNetworkString("LOTB_DirectionalMeleeSwing")
 end
+    util.AddNetworkString("LOTB_DeathGripLightning")
 
 SWEP.DirectionalSwingSamples = 10
 SWEP.DirectionalSwingHull = 14
@@ -1524,6 +1525,111 @@ if CLIENT then
                 end
 
                 previous = pos
+            end
+        end
+    end)
+end
+
+
+-- =========================================================
+-- DEATH GRIP LIGHTNING
+-- Cosmetic purple tendrils connecting the pulled target to
+-- the weapon owner for the duration of the pull.
+-- =========================================================
+function SWEP:StartDeathGripLightning(target, duration)
+    if not SERVER or not IsValid(target) then return end
+
+    local owner = self:GetOwner()
+    if not IsValid(owner) then return end
+
+    net.Start("LOTB_DeathGripLightning")
+        net.WriteEntity(target)
+        net.WriteEntity(owner)
+        net.WriteFloat(duration or 0.5)
+    net.Broadcast()
+end
+
+if CLIENT then
+    local deathGripLightning = {}
+    local deathGripLightningMaterial = Material("trails/laser")
+
+    net.Receive("LOTB_DeathGripLightning", function()
+        local target = net.ReadEntity()
+        local owner = net.ReadEntity()
+        local duration = math.Clamp(net.ReadFloat(), 0.1, 2)
+
+        if not IsValid(target) or not IsValid(owner) then return end
+
+        deathGripLightning[#deathGripLightning + 1] = {
+            target = target,
+            owner = owner,
+            startTime = CurTime(),
+            endTime = CurTime() + duration
+        }
+    end)
+
+    hook.Add("PostDrawTranslucentRenderables", "LOTB_DeathGripLightning_Render", function()
+        if #deathGripLightning == 0 then return end
+
+        render.SetMaterial(deathGripLightningMaterial)
+
+        for index = #deathGripLightning, 1, -1 do
+            local arc = deathGripLightning[index]
+            if CurTime() >= arc.endTime
+                or not IsValid(arc.target)
+                or not IsValid(arc.owner) then
+                table.remove(deathGripLightning, index)
+                continue
+            end
+
+            local startPos = arc.target:WorldSpaceCenter()
+            local endPos = arc.owner:WorldSpaceCenter() + Vector(0, 0, 42)
+            local remaining = math.Clamp((arc.endTime - CurTime()) / math.max(arc.endTime - arc.startTime, 0.01), 0, 1)
+            local distance = startPos:Distance(endPos)
+            local direction = (endPos - startPos):GetNormalized()
+            local reference = math.abs(direction.z) > 0.9 and Vector(1, 0, 0) or Vector(0, 0, 1)
+            local right = direction:Cross(reference):GetNormalized()
+            local up = direction:Cross(right):GetNormalized()
+
+            -- Several independent, jagged strands flicker between the victim and caster.
+            for strand = 1, 5 do
+                local previous = startPos + VectorRand() * 3
+                local strandWidth = math.Rand(2.2, 4.2)
+                local flicker = math.Rand(0.65, 1)
+                local alpha = math.floor(235 * remaining * flicker)
+
+                for segment = 1, 7 do
+                    local fraction = segment / 7
+                    local basePos = LerpVector(fraction, startPos, endPos)
+                    local envelope = math.sin(fraction * math.pi)
+                    local sideOffset = math.Rand(-20, 20) * envelope
+                    local upOffset = math.Rand(-17, 17) * envelope
+                    local jitter = (right * sideOffset + up * upOffset) * (distance > 250 and 1 or 0.65)
+
+                    local nextPos = basePos + jitter
+                    if segment == 7 then
+                        nextPos = endPos + VectorRand() * 2
+                    end
+
+                    render.DrawBeam(
+                        previous,
+                        nextPos,
+                        strandWidth,
+                        0,
+                        1,
+                        Color(155, 45, 255, alpha)
+                    )
+                    render.DrawBeam(
+                        previous,
+                        nextPos,
+                        math.max(0.8, strandWidth * 0.28),
+                        0,
+                        1,
+                        Color(225, 190, 255, math.floor(alpha * 0.9))
+                    )
+
+                    previous = nextPos
+                end
             end
         end
     end)
