@@ -149,42 +149,44 @@ if SERVER then
         nova:SetCollisionGroup(COLLISION_GROUP_WEAPON)
         nova:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 80, 65)
 
-        nova.Think = function(ent)
-            if not IsValid(ent) then return end
+        local timerName = "LOTB_FrostNova_Think_" .. nova:EntIndex()
+        nova:CallOnRemove("LOTB_FrostNova_Timer", function()
+            timer.Remove(timerName)
+        end)
 
-            local now = CurTime()
-            if now >= ent.NovaEndTime then
-                ent:Remove()
+        timer.Create(timerName, 0.05, 0, function()
+            if not IsValid(nova) then
+                timer.Remove(timerName)
                 return
             end
 
-            local pos = ent:GetPos()
-            pos.z = ent.NovaBaseZ + math.sin(now * 2.5) * 8
-            ent:SetPos(pos)
-            ent:SetAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
-
-            if now >= ent.NovaNextTick then
-                ent.NovaNextTick = now + 0.5
-                local novaOwner = ent.NovaOwner
-                local novaWeapon = ent.NovaWeapon
-
-                for _, target in ipairs(ents.FindInSphere(ent:GetPos(), 800)) do
-                    if not IsNovaEnemy(target, novaOwner) then continue end
-
-                    DealNovaDamage(novaOwner, novaWeapon, target, 12)
-                    if not IsValid(target) then continue end
-
-                    local pull = ent:GetPos() - target:WorldSpaceCenter()
-                    pull.z = 0
-                    if pull:LengthSqr() > 1 and target.SetVelocity then
-                        target:SetVelocity(pull:GetNormalized() * 180)
-                    end
-                end
+            local now = CurTime()
+            if now >= nova.NovaEndTime then
+                nova:Remove()
+                return
             end
 
-            ent:NextThink(now + 0.05)
-            return true
-        end
+            local pos = nova:GetPos()
+            pos.z = nova.NovaBaseZ + math.sin(now * 2.5) * 8
+            nova:SetPos(pos)
+            nova:SetAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
+
+            if now < nova.NovaNextTick then return end
+            nova.NovaNextTick = now + 0.5
+
+            for _, target in ipairs(ents.FindInSphere(nova:GetPos(), 800)) do
+                if not IsNovaEnemy(target, nova.NovaOwner) then continue end
+
+                DealNovaDamage(nova.NovaOwner, nova.NovaWeapon, target, 12)
+                if not IsValid(target) then continue end
+
+                local pull = nova:GetPos() - target:WorldSpaceCenter()
+                pull.z = 0
+                if pull:LengthSqr() > 1 and target.SetVelocity then
+                    target:SetVelocity(pull:GetNormalized() * 180)
+                end
+            end
+        end)
 
         return true
     end
