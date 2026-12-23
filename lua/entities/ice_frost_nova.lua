@@ -62,6 +62,7 @@ if SERVER then
         self:SetNWFloat("NovaFlashUntil", 0)
         self:SetHealth(self.NovaHealth)
         self:SetMaxHealth(self.NovaHealth)
+        self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 85, 115)
     end
 
     function ENT:DealDamage(target, amount)
@@ -150,6 +151,7 @@ if SERVER then
         if now >= self.NovaNextTick then
             self.NovaNextTick = now + self.NovaInterval
             self:SetNWFloat("NovaFlashUntil", now + 0.35)
+            self:EmitSound("weapons/physcannon/superphys_small_zap1.wav", 75, 125)
 
             local effect = EffectData()
             effect:SetOrigin(self:GetPos())
