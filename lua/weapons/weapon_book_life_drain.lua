@@ -81,7 +81,8 @@ if SERVER then
             Weapon = weapon,
             StartTime = CurTime(),
             EndTime = CurTime() + duration,
-            LastThink = CurTime()
+            LastThink = CurTime(),
+            PendingHealing = 0
         }
 
         -- Each link gets unique effect IDs so several simultaneous links do not overwrite each other.
@@ -158,8 +159,26 @@ if SERVER then
                 local healFraction = IsValid(weapon) and weapon.DrainHealFraction or 0.5
                 local leechFraction = IsValid(weapon) and weapon.DrainLeechFraction or 0.5
 
-                local healing = actuallyDrained * healFraction
-                owner:SetHealth(math.min(owner:GetMaxHealth(), owner:Health() + healing))
+                -- Player/NPC health is effectively applied in whole HP steps.
+                -- Accumulate fractional healing between Think ticks instead of
+                -- passing values like 0.1 to SetHealth and losing them to rounding.
+                link.PendingHealing = (link.PendingHealing or 0) + actuallyDrained * healFraction
+                local wholeHealing = math.floor(link.PendingHealing)
+
+                if wholeHealing > 0 then
+                    local missingHealth = math.max(owner:GetMaxHealth() - owner:Health(), 0)
+                    local appliedHealing = math.min(wholeHealing, missingHealth)
+
+                    if appliedHealing > 0 then
+                        owner:SetHealth(owner:Health() + appliedHealing)
+                    end
+
+                    if appliedHealing < wholeHealing or owner:Health() >= owner:GetMaxHealth() then
+                        link.PendingHealing = 0
+                    else
+                        link.PendingHealing = link.PendingHealing - wholeHealing
+                    end
+                end
 
                 local leech = actuallyDrained * leechFraction
                 if leech > 0 then
