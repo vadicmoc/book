@@ -1,30 +1,34 @@
 local effects = {}
 
 net.Receive("BookEffectUpdate", function()
+    local received = net.ReadTable() or {}
     effects = {}
 
-    local count = net.ReadUInt(16)
+    for id, data in pairs(received) do
+        if istable(data) then
+            local duration = tonumber(data.duration)
+            if duration == nil then duration = 5 end
 
-    for i = 1, count do
-        local id = net.ReadString()
-        local name = net.ReadString()
-        local endTime = net.ReadFloat()
-        local duration = net.ReadFloat()
+            local rawColor = data.color
+            local color = Color(80, 160, 255, 255)
 
-        local color = Color(
-            net.ReadUInt(8),
-            net.ReadUInt(8),
-            net.ReadUInt(8),
-            net.ReadUInt(8)
-        )
+            if istable(rawColor) then
+                color = Color(
+                    tonumber(rawColor.r) or 80,
+                    tonumber(rawColor.g) or 160,
+                    tonumber(rawColor.b) or 255,
+                    tonumber(rawColor.a) or 255
+                )
+            end
 
-        effects[id] = {
-            name = name ~= "" and name or "Effect",
-            duration = duration,
-            endTime = endTime,
-            color = color,
-            permanent = duration <= 0
-        }
+            effects[id] = {
+                name = data.name or "Effect",
+                duration = duration,
+                endTime = tonumber(data.endTime) or 0,
+                color = color,
+                permanent = duration <= 0
+            }
+        end
     end
 end)
 
@@ -39,17 +43,15 @@ hook.Add("HUDPaint", "BookEffectsHUD", function()
 
     for _, data in pairs(effects) do
         local permanent = data.permanent or (data.duration or 5) <= 0
-        local timeLeft
-        local frac
+        local timeLeft = 0
+        local frac = 1
 
-        if permanent then
-            frac = 1
-        else
-            timeLeft = math.max(0, (data.endTime or (CurTime() + data.duration)) - CurTime())
+        if not permanent then
+            timeLeft = math.max(0, (data.endTime or 0) - CurTime())
             frac = math.Clamp(timeLeft / data.duration, 0, 1)
         end
 
-        local col = data.color or Color(80, 160, 255)
+        local col = data.color or Color(80, 160, 255, 255)
 
         draw.RoundedBox(6, x, y, w, h, Color(20, 20, 20, 200))
         draw.RoundedBox(6, x + 2, y + 2, (w - 4) * frac, h - 4, col)
