@@ -113,10 +113,11 @@ if SERVER then
     end
 
     function SWEP:PlayCooldownDeniedSound()
-        local now = CurTime()
-        if now < (self.NextCooldownDeniedSound or 0) then return end
+        -- Play only once during the current cooldown, even if LMB/RMB is held.
+        local cooldownEnd = self.NextAbility or 0
+        if self.LastCooldownDeniedSoundEnd == cooldownEnd then return end
 
-        self.NextCooldownDeniedSound = now + 1
+        self.LastCooldownDeniedSoundEnd = cooldownEnd
         local ply = self:GetOwner()
         if IsValid(ply) then
             ply:EmitSound("dota/ui_deny_cooldown.ogg", 70, 100)
