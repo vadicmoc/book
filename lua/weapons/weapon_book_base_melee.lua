@@ -1277,6 +1277,10 @@ function SWEP:StartDirectionalSwing()
     self.DirectionalSwingLastAngle = ply:EyeAngles()
     self.DirectionalSwingStartTime = CurTime()
 
+    self:SetNWBool("LOTB_DirectionalSwingActive", true)
+    self:SetNWFloat("LOTB_DirectionalSwingStartTime", self.DirectionalSwingStartTime)
+    self:SetNWFloat("LOTB_DirectionalSwingDuration", self.DirectionalSwingMaxHoldTime or 0.8)
+
     -- На время подготовки удара переключаемся на melee.
     -- Исходный HoldType берём из настроек конкретного оружия.
     self.DirectionalSwingDefaultHoldType = self.HoldType or "melee2"
@@ -1288,6 +1292,10 @@ end
 function SWEP:CancelDirectionalSwing()
     if SERVER and self.DirectionalSwingDefaultHoldType then
         self:SetHoldType(self.DirectionalSwingDefaultHoldType)
+    end
+
+    if SERVER then
+        self:SetNWBool("LOTB_DirectionalSwingActive", false)
     end
 
     self.DirectionalSwingDefaultHoldType = nil
@@ -1640,5 +1648,42 @@ if CLIENT then
                 end
             end
         end
+    end)
+end
+
+
+if CLIENT then
+    local swingIconColor = Color(205, 175, 255, 235)
+    local swingBarColor = Color(180, 125, 255, 235)
+    local swingBackgroundColor = Color(15, 12, 22, 190)
+
+    hook.Add("HUDPaint", "LOTB_DirectionalMeleeSwingIndicator", function()
+        local ply = LocalPlayer()
+        if not IsValid(ply) or not ply:Alive() then return end
+
+        local wep = ply:GetActiveWeapon()
+        if not IsValid(wep) or not wep:GetNWBool("LOTB_DirectionalSwingActive", false) then return end
+
+        local startTime = wep:GetNWFloat("LOTB_DirectionalSwingStartTime", 0)
+        local duration = math.max(wep:GetNWFloat("LOTB_DirectionalSwingDuration", 0.8), 0.01)
+        local remaining = math.Clamp(1 - (CurTime() - startTime) / duration, 0, 1)
+        if remaining <= 0 then return end
+
+        local x = ScrW() * 0.5 + 28
+        local y = ScrH() * 0.5 + 22
+        local barWidth = 42
+
+        -- Компактная иконка двух скрещённых клинков.
+        surface.SetDrawColor(swingIconColor)
+        surface.DrawLine(x + 5, y + 1, x + 13, y + 12)
+        surface.DrawLine(x + 13, y + 1, x + 5, y + 12)
+        surface.DrawLine(x + 3, y + 1, x + 7, y + 1)
+        surface.DrawLine(x + 11, y + 1, x + 15, y + 1)
+        surface.DrawLine(x + 7, y + 9, x + 11, y + 9)
+
+        local barX = x + 19
+        local barY = y + 5
+        draw.RoundedBox(2, barX, barY, barWidth, 5, swingBackgroundColor)
+        draw.RoundedBox(2, barX, barY, barWidth * remaining, 5, swingBarColor)
     end)
 end
