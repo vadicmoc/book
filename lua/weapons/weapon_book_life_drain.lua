@@ -29,16 +29,16 @@ SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 
 SWEP.DrainRate = 12
-SWEP.DrainRange = 400
-SWEP.DrainDuration = 10
+SWEP.DrainRange = 375
+SWEP.DrainDuration = 12
 
 SWEP.DrainCooldown = 3
 
 SWEP.DrainHealFraction = 0.5
 SWEP.DrainLeechFraction = 0.5
 
-SWEP.ManaCost = 8
-SWEP.Primary.DefaultClip = 8
+SWEP.ManaCost = 10
+SWEP.Primary.DefaultClip = 10
 
 local function IsDrainTarget(ent, owner)
     if not IsValid(ent) or ent == owner then return false end
