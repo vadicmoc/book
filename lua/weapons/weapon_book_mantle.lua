@@ -7,7 +7,7 @@ SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "Glimmer Cape"
 
 SWEP.Purpose      = "A shimmering cloak woven from moonlight and shadow. When activated, it bends light around its wearer, rendering them nearly invisible."
-SWEP.Instructions = "LMB - Glimmer self. RMB - Glimmer ally (aim + range). 1s delay, 4.5s invisibility, 9s cooldown. Breaks on weapon switch or death."
+SWEP.Instructions = "LMB - Glimmer self. RMB - Glimmer ally (aim + range). 1s delay, 4.5s invisibility, 60-point magical shield, 9s cooldown. Breaks when the invisible target deals damage or dies."
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Special"
 
@@ -142,13 +142,12 @@ if SERVER then
     function SWEP:Deploy()
         local ret = self.BaseClass.Deploy(self)
         self:SendWeaponAnim(ACT_SLAM_DETONATOR_THROW_DRAW)
-        self:CancelInvisibility()
         self:SyncState()
         return ret
     end
 
     function SWEP:Holster()
-        self:CancelInvisibility()
+        -- Glimmer remains active when another weapon is selected.
         return self.BaseClass.Holster(self)
     end
 
@@ -160,8 +159,31 @@ if SERVER then
     ---------------------------------------------------------
     -- ОТМЕНА (снимаем эффект с текущей цели)
     ---------------------------------------------------------
+    local function ClearMagicShield(target, source)
+        if not IsValid(target) then return end
+        if source and target._GlimmerMagicShieldSource ~= source then return end
+
+        target._GlimmerMagicShield = nil
+        target._GlimmerMagicShieldUntil = nil
+        target._GlimmerMagicShieldSource = nil
+    end
+
+    local function IsGlimmerMagicalDamage(dmg)
+        if BOOK_DOTA and BOOK_DOTA.GetDamageType and BOOK_DOTA.DAMAGE_TYPES then
+            return BOOK_DOTA.GetDamageType(dmg) == BOOK_DOTA.DAMAGE_TYPES.MAGICAL
+        end
+
+        if not LOTB_DAMAGE_TYPES then return false end
+        local custom = dmg:GetDamageCustom() or 0
+        return bit.band(custom, 3) == LOTB_DAMAGE_TYPES.MAGICAL
+    end
+
     function SWEP:CancelInvisibility()
-        if self.State == "idle" then return end
+        if self.State == "idle" then
+            local target = self:GetTarget()
+            ClearMagicShield(target, self)
+            return
+        end
 
         local target = self:GetTarget()
         local origRef
@@ -177,6 +199,7 @@ if SERVER then
         end
 
         self:ClearEffect(target)
+        ClearMagicShield(target, self)
 
         self.AllyTarget = nil
         self.TargetOriginalColor = nil
@@ -320,12 +343,7 @@ end
     ---------------------------------------------------------
     -- THINK (сервер)
     ---------------------------------------------------------
-    function SWEP:Think()
-        local vm = IsValid(self.Owner) and self.Owner:GetViewModel()
-        if IsValid(vm) then
-            self.BaseClass.Think(self)
-        end
-
+    function SWEP:ThinkGlimmer()
         local ply = self:GetOwner()
         if not IsValid(ply) then return end
         if not ply:Alive() then
@@ -371,6 +389,9 @@ end
                 ApplyAlpha(target, origRef, self.InvisAlpha)
                 self:SyncState()
 
+                target._GlimmerMagicShield = 60
+                target._GlimmerMagicShieldUntil = now + self.InvisDuration
+                target._GlimmerMagicShieldSource = self
                 self:SetEffect(target, "Glimmer (Invisible)", self.InvisDuration, Color(100, 255, 150))
             end
 
@@ -389,6 +410,7 @@ end
                     RestoreAlpha(target, origRef)
                 end
                 self:ClearEffect(target)
+                ClearMagicShield(target, self)
 
                 self.AllyTarget = nil
                 self.TargetOriginalColor = nil
@@ -404,6 +426,73 @@ end
             end
         end
     end
+
+    -- Base SWEP Think remains active only while this weapon is held.
+    function SWEP:Think()
+        local vm = IsValid(self.Owner) and self.Owner:GetViewModel()
+        if IsValid(vm) then
+            self.BaseClass.Think(self)
+        end
+    end
+
+    -- Process Glimmer independently of the active weapon, so switching weapons
+    -- does not pause charging, invisibility fade, or duration.
+    hook.Add("Think", "GlimmerCape_GlobalThink", function()
+        for _, ply in ipairs(player.GetAll()) do
+            if not IsValid(ply) then continue end
+            for _, wep in ipairs(ply:GetWeapons()) do
+                if not IsValid(wep) or wep:GetClass() ~= "weapon_book_mantle" then continue end
+                if wep.State and wep.State ~= "idle" then
+                    wep:ThinkGlimmer()
+                end
+            end
+        end
+    end)
+
+    -- Any positive outgoing damage breaks Glimmer on the damage dealer.
+    hook.Add("EntityTakeDamage", "GlimmerCape_BreakOnOutgoingDamage", function(target, dmg)
+        if not IsValid(dmg) then return end
+        if dmg:GetDamage() <= 0 then return end
+
+        local attacker = dmg:GetAttacker()
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+
+        for _, owner in ipairs(player.GetAll()) do
+            if not IsValid(owner) then continue end
+            for _, wep in ipairs(owner:GetWeapons()) do
+                if not IsValid(wep) or wep:GetClass() ~= "weapon_book_mantle" then continue end
+                if wep.State ~= "idle" and wep:GetTarget() == attacker then
+                    wep:CancelInvisibility()
+                end
+            end
+        end
+    end)
+
+    -- The Glimmer shield absorbs only explicitly classified magical damage.
+    hook.Add("EntityTakeDamage", "GlimmerCape_MagicalShield", function(target, dmg)
+        if not IsValid(target) or not target:IsPlayer() then return end
+
+        local shield = tonumber(target._GlimmerMagicShield) or 0
+        if shield <= 0 then return end
+
+        if target._GlimmerMagicShieldUntil and CurTime() >= target._GlimmerMagicShieldUntil then
+            ClearMagicShield(target)
+            return
+        end
+
+        if not IsGlimmerMagicalDamage(dmg) then return end
+
+        local incoming = math.max(dmg:GetDamage(), 0)
+        if incoming <= 0 then return end
+
+        local absorbed = math.min(shield, incoming)
+        dmg:SetDamage(incoming - absorbed)
+        target._GlimmerMagicShield = shield - absorbed
+
+        if target._GlimmerMagicShield <= 0 then
+            ClearMagicShield(target)
+        end
+    end)
 
     -- Очистка просроченного кулдаун-эффекта
     if not timer.Exists("GlimmerCape_CooldownClear") then
@@ -424,23 +513,16 @@ end
 
     -- Смерть владельца или союзника — сбрасываем каст/эффект
     hook.Add("PlayerDeath", "GlimmerCape_DeathReset", function(ply)
-        -- Владелец умер
-        local wep = ply:GetActiveWeapon()
-        if IsValid(wep) and wep:GetClass() == "weapon_book_mantle" then
-            wep:CancelInvisibility()
-        end
-
-        -- Союзник, на которого применён эффект, умер
-        for _, p in ipairs(player.GetAll()) do
-            if not IsValid(p) then continue end
-            for _, w in ipairs(p:GetWeapons()) do
-                if IsValid(w) and w:GetClass() == "weapon_book_mantle" then
-                    if w.AllyTarget == ply then
-                        w:CancelInvisibility()
-                    end
+        for _, owner in ipairs(player.GetAll()) do
+            if not IsValid(owner) then continue end
+            for _, wep in ipairs(owner:GetWeapons()) do
+                if not IsValid(wep) or wep:GetClass() ~= "weapon_book_mantle" then continue end
+                if wep:GetOwner() == ply or wep.AllyTarget == ply then
+                    wep:CancelInvisibility()
                 end
             end
         end
+        ClearMagicShield(ply)
     end)
 
 end
