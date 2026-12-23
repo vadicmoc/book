@@ -420,7 +420,9 @@ end
                 self.StateStart = 0
                 self:SyncState()
 
-                self:SendWeaponAnim(ACT_SLAM_DETONATOR_THROW_DRAW)
+                if ply:GetActiveWeapon() == self then
+                    self:SendWeaponAnim(ACT_SLAM_DETONATOR_THROW_DRAW)
+                end
 
                 self:SetEffect(ply, "Glimmer (Cooldown)", self.Cooldown, Color(200, 100, 100))
             end
@@ -451,7 +453,7 @@ end
 
     -- Any positive outgoing damage breaks Glimmer on the damage dealer.
     hook.Add("EntityTakeDamage", "GlimmerCape_BreakOnOutgoingDamage", function(target, dmg)
-        if not IsValid(dmg) then return end
+        if not dmg then return end
         if dmg:GetDamage() <= 0 then return end
 
         local attacker = dmg:GetAttacker()
