@@ -89,7 +89,7 @@ if SERVER then
 
         self:SetNWString("GlimmerState", "idle")
         self:SetNWFloat("GlimmerStateStart", 0)
-        self:SetNWFloat("GlimmerNextAbility", 0)
+        self:SetNWFloat("GlimmerNextAbility", self.NextAbility or 0)
     end
 
     local function GetCooldownEnd(wep)
@@ -124,13 +124,12 @@ if SERVER then
     function SWEP:PlayCooldownDeniedSound()
         -- Play only once during the current cooldown, even if LMB/RMB is held.
         local cooldownEnd = GetCooldownEnd(self)
-        if self.LastCooldownDeniedSoundEnd == cooldownEnd then return end
-
-        self.LastCooldownDeniedSoundEnd = cooldownEnd
         local ply = self:GetOwner()
-        if IsValid(ply) then
-            ply:EmitSound("dota/ui_deny_cooldown.ogg", 70, 100)
-        end
+        if not IsValid(ply) then return end
+        if ply._GlimmerCapeLastDeniedSoundEnd == cooldownEnd then return end
+
+        ply._GlimmerCapeLastDeniedSoundEnd = cooldownEnd
+        ply:EmitSound("dota/ui_deny_cooldown.ogg", 70, 100)
     end
 
     ---------------------------------------------------------
@@ -351,7 +350,6 @@ if SERVER then
         if not isAlly then
             ply:SetAnimation(PLAYER_ATTACK1)
         end
-        self:SyncState()
         self:SendWeaponAnim(ACT_SLAM_STICKWALL_ATTACH2)
         ply:EmitSound("weapons/glimmer.ogg", 100, 100)
         return true
