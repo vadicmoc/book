@@ -1083,7 +1083,7 @@ end
 --   Бьёт всех в прямоугольнике перед игроком.
 --   Отлично работает в упор и по постройкам.
 -- =========================================================
-function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx)
+function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx, damageCategory)
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
@@ -1125,8 +1125,16 @@ function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx)
         dmg:SetDamage(damage)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
-        dmg:SetDamageType(DMG_SLASH)
-        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
+        dmg:SetDamageType(damageCategory == "magical" and DMG_ENERGYBEAM or DMG_SLASH)
+        if damageCategory == "magical" then
+            if BOOK_DOTA and BOOK_DOTA.SetDamageType and BOOK_DOTA.DAMAGE_TYPES then
+                BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+            elseif LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+                LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+            end
+        elseif LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+            LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL)
+        end
         dmg:SetDamagePosition(tr.HitPos)
         dmg:SetDamageForce(ply:GetAimVector() * (force or 800))
         ent:TakeDamageInfo(dmg)
