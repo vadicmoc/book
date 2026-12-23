@@ -14,6 +14,8 @@ local function IsNovaEnemy(ent, owner)
     if ent:IsPlayer() then
         if not ent:Alive() then return false end
 
+        if engine.ActiveGamemode() == "sandbox" then return true end
+
         local ownerTeam = owner:Team()
         local targetTeam = ent:Team()
         return ownerTeam == 0 or targetTeam == 0 or targetTeam ~= ownerTeam
@@ -34,13 +36,14 @@ end
 if SERVER then
     function ENT:Initialize()
         self:SetModel(ORB_MODEL)
+        self:SetModelScale(1.5, 0)
         self:SetMaterial("models/debug/debugwhite")
         self:SetColor(Color(155, 225, 255, 255))
         self:SetRenderMode(RENDERMODE_TRANSCOLOR)
 
         self:SetMoveType(MOVETYPE_NONE)
         self:SetSolid(SOLID_BBOX)
-        self:SetCollisionBounds(Vector(-36, -36, -36), Vector(36, 36, 36))
+        self:SetCollisionBounds(Vector(-54, -54, -54), Vector(54, 54, 54))
         self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
         self:SetSaveValue("m_takedamage", 2)
 
@@ -53,8 +56,10 @@ if SERVER then
         self.NovaBreakRadius = self.NovaBreakRadius or 150
         self.NovaBreakForce = self.NovaBreakForce or 650
 
+        self.NovaBasePos = self:GetPos()
         self.NovaEndTime = CurTime() + self.NovaDuration
         self.NovaNextTick = CurTime() + self.NovaInterval
+        self:SetNWFloat("NovaFlashUntil", 0)
         self:SetHealth(self.NovaHealth)
         self:SetMaxHealth(self.NovaHealth)
     end
@@ -139,8 +144,17 @@ if SERVER then
             return
         end
 
+        self.NovaBasePos = self.NovaBasePos or self:GetPos()
+        self:SetPos(self.NovaBasePos + Vector(0, 0, math.sin(now * 2.2) * 14))
+
         if now >= self.NovaNextTick then
             self.NovaNextTick = now + self.NovaInterval
+            self:SetNWFloat("NovaFlashUntil", now + 0.35)
+
+            local effect = EffectData()
+            effect:SetOrigin(self:GetPos())
+            effect:SetScale(1.1)
+            util.Effect("GlassImpact", effect, true, true)
 
             for _, target in ipairs(ents.FindInSphere(self:GetPos(), self.NovaRadius)) do
                 if not IsNovaEnemy(target, self.NovaOwner) then continue end
@@ -156,7 +170,7 @@ if SERVER then
             end
         end
 
-        self:NextThink(now + 0.1)
+        self:NextThink(now + 0.05)
         return true
     end
 end
@@ -172,9 +186,10 @@ if CLIENT then
             light.r = 155
             light.g = 225
             light.b = 255
-            light.brightness = 1.5
-            light.Size = 150
-            light.Decay = 500
+            local flash = math.Clamp((self:GetNWFloat("NovaFlashUntil", 0) - now) / 0.35, 0, 1)
+            light.brightness = 1.2 + flash * 3
+            light.Size = 170 + flash * 180
+            light.Decay = 650
             light.DieTime = now + 0.1
         end
 
