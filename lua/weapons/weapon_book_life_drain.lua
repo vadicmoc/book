@@ -63,7 +63,7 @@ if SERVER then
         if IsValid(owner) and RemoveBookEffect then
             RemoveBookEffect(owner, "life_drain_owner_" .. id)
         end
-        if IsValid(target) and RemoveBookEffect then
+        if IsValid(target) and target:IsPlayer() and RemoveBookEffect then
             RemoveBookEffect(target, "life_drain_target_" .. id)
         end
 
@@ -91,8 +91,10 @@ if SERVER then
         if ApplyBookEffect then
             ApplyBookEffect(owner, "life_drain_owner_" .. id,
                 "Life Drain: draining a target", duration, Color(190, 25, 55))
-            ApplyBookEffect(target, "life_drain_target_" .. id,
-                "Life Drain: being drained", duration, Color(255, 70, 90))
+            if target:IsPlayer() then
+                ApplyBookEffect(target, "life_drain_target_" .. id,
+                    "Life Drain: being drained", duration, Color(255, 70, 90))
+            end
         end
 
         net.Start("LOTB_LifeDrainStart")
