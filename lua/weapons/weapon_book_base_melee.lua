@@ -1494,7 +1494,7 @@ if CLIENT then
             color = net.ReadColor(),
             width = net.ReadFloat(),
             startTime = CurTime(),
-            duration = 0.22
+            duration = 0.34
         }
     end)
 
@@ -1512,10 +1512,12 @@ if CLIENT then
                 continue
             end
 
-            local alpha = math.floor((1 - progress) * slash.color.a)
+            -- Keep the complete sweep visible long enough to read its starting section.
+            local fadeProgress = math.Clamp(progress / 0.65, 0, 1)
+            local alpha = math.floor((1 - fadeProgress) * slash.color.a)
             local previous
-            local steps = 18
-            local beamWidth = slash.width or 8
+            local steps = 36
+            local beamWidth = (slash.width or 8) * 1.25
 
             for step = 0, steps do
                 local fraction = step / steps
@@ -1531,11 +1533,11 @@ if CLIENT then
 
                 if previous then
                     local col = Color(slash.color.r, slash.color.g, slash.color.b, alpha)
-                    render.DrawBeam(previous, pos, beamWidth * (1 - progress) + 1, 0, 1, col)
+                    render.DrawBeam(previous, pos, beamWidth, 0, 1, col)
                     render.DrawBeam(
                         previous + Vector(0, 0, 2),
                         pos + Vector(0, 0, 2),
-                        math.max(0.5, beamWidth * 0.31) * (1 - progress) + 0.5,
+                        math.max(0.5, beamWidth * 0.31),
                         0, 1,
                         Color(235, 220, 255, math.floor(alpha * 0.75))
                     )
