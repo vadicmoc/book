@@ -81,6 +81,11 @@ if SERVER then
         owner.ChainFrostNextUse = CurTime() + self.Cooldown
         self:SetNextPrimaryFire(CurTime() + self.Cooldown)
         ApplyBookEffect(owner, "chain_frost_cooldown", "Chain Frost Cooldown", self.Cooldown, Color(110, 200, 255))
+        timer.Simple(self.Cooldown, function()
+            if IsValid(owner) then
+                RemoveBookEffect(owner, "chain_frost_cooldown")
+            end
+        end)
         owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 110)
     end
 else
