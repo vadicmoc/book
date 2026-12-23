@@ -96,6 +96,33 @@ if SERVER then
         self:SetNWFloat("GlimmerNextAbility", self.NextAbility or 0)
     end
 
+    local function GetCooldownRemaining(wep)
+        return math.max((wep.NextAbility or 0) - CurTime(), 0)
+    end
+
+    function SWEP:UpdateCooldownEffect()
+        local ply = self:GetOwner()
+        if not IsValid(ply) then return end
+
+        local remaining = GetCooldownRemaining(self)
+        if remaining > 0 then
+            self:SetEffect(ply, "Glimmer (Cooldown)", remaining, Color(200, 100, 100))
+        else
+            self:ClearEffect(ply)
+        end
+    end
+
+    function SWEP:PlayCooldownDeniedSound()
+        local now = CurTime()
+        if now < (self.NextCooldownDeniedSound or 0) then return end
+
+        self.NextCooldownDeniedSound = now + 1
+        local ply = self:GetOwner()
+        if IsValid(ply) then
+            ply:EmitSound("dota/ui_deny_cooldown.ogg", 70, 100)
+        end
+    end
+
     ---------------------------------------------------------
     -- АЛЬФА ЦЕЛИ
     ---------------------------------------------------------
@@ -208,6 +235,7 @@ if SERVER then
         self.State = "idle"
         self.StateStart = 0
         self:SyncState()
+        self:UpdateCooldownEffect()
     end
 
     ---------------------------------------------------------
@@ -304,9 +332,10 @@ if SERVER then
         end
 
         if CurTime() < self.NextAbility then
-    ply:EmitSound("dota/ui_deny_cooldown.ogg", 70, 100)
-    return
-end
+            self:PlayCooldownDeniedSound()
+            self:SetNextPrimaryFire(CurTime() + 0.3)
+            return
+        end
 
         self:StartGlimmer(false)
         self:SetNextPrimaryFire(CurTime() + 0.3)
@@ -332,9 +361,10 @@ end
         end
 
         if CurTime() < self.NextAbility then
-    ply:EmitSound("dota/ui_deny_cooldown.ogg", 70, 100)
-    return
-end
+            self:PlayCooldownDeniedSound()
+            self:SetNextSecondaryFire(CurTime() + 0.3)
+            return
+        end
 
         self:StartGlimmer(true)
         self:SetNextSecondaryFire(CurTime() + 0.3)
@@ -424,7 +454,7 @@ end
                     self:SendWeaponAnim(ACT_SLAM_DETONATOR_THROW_DRAW)
                 end
 
-                self:SetEffect(ply, "Glimmer (Cooldown)", self.Cooldown, Color(200, 100, 100))
+                self:UpdateCooldownEffect()
             end
         end
     end
