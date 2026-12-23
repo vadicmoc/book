@@ -285,12 +285,16 @@ function SWEP:SpawnRBMThrowable(ply, choice, direction)
             dmginfo:SetInflictor(self)
             dmginfo:SetDamage(choice.damage)
             dmginfo:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmginfo:SetDamagePosition(hitEnt:WorldSpaceCenter())
             hitEnt:TakeDamageInfo(dmginfo)
 
             -- Эффект
             if choice.effect == "ignite" then
-                if hitEnt.Ignite then hitEnt:Ignite(choice.duration or 4, 0) end
+                if hitEnt.Ignite then
+                    if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(hitEnt, choice.duration or 4) end
+                    hitEnt:Ignite(choice.duration or 4, 0)
+                end
             elseif choice.effect == "freeze" then
                 if hitEnt:IsPlayer() then
                     hitEnt:Freeze(true)
@@ -397,11 +401,15 @@ function SWEP:Reload()
                 dmginfo:SetInflictor(self)
                 dmginfo:SetDamage(choice.damage)
                 dmginfo:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmginfo:SetDamagePosition(hitEnt:WorldSpaceCenter())
                 hitEnt:TakeDamageInfo(dmginfo)
 
                 if choice.effect == "ignite" then
-                    if hitEnt.Ignite then hitEnt:Ignite(choice.duration or 4, 0) end
+                    if hitEnt.Ignite then
+                        if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(hitEnt, choice.duration or 4) end
+                        hitEnt:Ignite(choice.duration or 4, 0)
+                    end
                 elseif choice.effect == "freeze" then
                     if hitEnt:IsPlayer() then
                         hitEnt:Freeze(true)
@@ -475,25 +483,87 @@ if SERVER then
             return (at == 2 or at == 3) and (tt == 2 or tt == 3) and at ~= tt
         end
 
-        -- Крипы/NextBot/NPC
+        -- NPC, NextBot и существа режима. Нейтральные существа
+        -- должны давать еду и вне DotA-режима, где Team() игрока обычно 0.
+        if not target:IsNPC() and not target:IsNextBot() and target.CreepClass == nil then
+            return false
+        end
+
         local tTeam = target.TeamIdAssign
         if tTeam == nil and target.GetTeamId then
             tTeam = target:GetTeamId()
         end
 
         local aTeam = attacker:Team()
-        if aTeam ~= 2 and aTeam ~= 3 then return false end
 
-        -- Своих не бьём
-        if tTeam ~= nil and tTeam ~= 0 and tTeam == aTeam then
+        -- Не выдаём еду за союзных существ, если обе стороны имеют команды.
+        if tTeam ~= nil and tTeam ~= 0
+            and aTeam ~= nil and aTeam ~= 0
+            and tTeam == aTeam then
             return false
         end
 
         return true
     end
 
+    local function GiveBingeFood(attacker, target)
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+        if not IsValid(target) or not CanDropFoodFrom(attacker, target) then return end
+
+        -- 50% chance, matching the weapon's passive description.
+        if math.random() > 0.5 then return end
+
+        local wpn = attacker:GetActiveWeapon()
+        if not IsValid(wpn) or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then
+            -- The weapon may have been switched after the killing hit.
+            wpn = SWEP
+            if not wpn or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then return end
+        end
+
+        local choice = table.Random(wpn.FoodWeapons)
+        if choice then
+            if GiveBookFood then
+                GiveBookFood(attacker, choice)
+            else
+                attacker:Give(choice)
+            end
+            attacker:ChatPrint("You found some food: " .. choice .. "!")
+            attacker:EmitSound("npc/barnacle/barnacle_crunch3.wav", 100, 100)
+        end
+    end
+
+    -- Add a charge to an existing food weapon, otherwise give a new one.
+    function GiveBookFood(ply, class)
+        if not IsValid(ply) or not ply:IsPlayer() or not isstring(class) then return nil end
+
+        local existing = ply:GetWeapon(class)
+        if IsValid(existing) then
+            existing:SetFoodCharges(math.max(existing:GetFoodCharges(), 1) + 1)
+            return existing
+        end
+
+        local given = ply:Give(class)
+        if IsValid(given) and given.SetFoodCharges then
+            given:SetFoodCharges(math.max(given:GetFoodCharges(), 1))
+        end
+        return given
+    end
+
+    hook.Add("PlayerCanPickupWeapon", "BookFood_StackPickup", function(ply, wep)
+        if not IsValid(ply) or not IsValid(wep) then return end
+        local stored = weapons.GetStored(wep:GetClass())
+        if not stored or stored.Food_Heal == nil then return end
+
+        local existing = ply:GetWeapon(wep:GetClass())
+        if not IsValid(existing) then return end
+
+        existing:SetFoodCharges(math.max(existing:GetFoodCharges(), 1) + 1)
+        wep:Remove()
+        return false
+    end)
+
     hook.Add("EntityTakeDamage", "Binge_FoodDrop", function(target, dmginfo)
-        if not IsValid(target) then return end
+        if not IsValid(target) or target.CreepClass ~= nil then return end
         if target.Health and target:Health() - dmginfo:GetDamage() > 0 then return end
 
         local attacker  = dmginfo:GetAttacker()
@@ -501,25 +571,19 @@ if SERVER then
 
         if not IsValid(attacker) or not attacker:IsPlayer() then return end
         if not IsBingeInflictor(inflictor) then return end
-        if not CanDropFoodFrom(attacker, target) then return end
+        GiveBingeFood(attacker, target)
+    end)
 
-        -- 33% шанс, как было
-        if math.random() > 0.33 then return end
+    -- DotA creeps handle lethal damage in their own damage hook: they set
+    -- engine damage to zero and call Die() manually. EntityTakeDamage therefore
+    -- cannot reliably detect their final hit, so the creep base emits this event.
+    hook.Add("LOTB_BingeCreepKilled", "Binge_FoodDrop_DotaCreep", function(attacker, target, dmginfo)
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+        if not IsValid(target) or target.CreepClass == nil then return end
 
-        local wpn = attacker:GetActiveWeapon()
-        if not IsValid(wpn) or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then
-            -- Если в руках не Binge Eater (например, метнул проп, а потом сменил
-            -- оружие) — берём список из SWEP-таблицы напрямую.
-            wpn = SWEP
-            if not wpn or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then return end
-        end
-
-        local choice = table.Random(wpn.FoodWeapons)
-        if choice then
-            attacker:Give(choice)
-            attacker:ChatPrint("You found some food: " .. choice .. "!")
-            attacker:EmitSound("npc/barnacle/barnacle_crunch3.wav", 100, 100)
-        end
+        local inflictor = IsValid(dmginfo) and dmginfo:GetInflictor() or NULL
+        if not IsBingeInflictor(inflictor) then return end
+        GiveBingeFood(attacker, target)
     end)
 end
 if SERVER then

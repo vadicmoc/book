@@ -137,14 +137,21 @@ end
     dmginfo:SetAttacker(ply)
     dmginfo:SetInflictor(self)
     dmginfo:SetDamageType(DMG_SHOCK)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
     ply:TakeDamageInfo(dmginfo)
 
     ply.LightningSpeedStacks = (ply.LightningSpeedStacks or 0) + 1
     local stacks = ply.LightningSpeedStacks
 
     local bonus = stacks * 500
-    ply:SetWalkSpeed(200 + bonus)
-    ply:SetRunSpeed(400 + bonus)
+    if SERVER then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+            EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", bonus)
+        else
+            ply:SetWalkSpeed(200 + bonus)
+            ply:SetRunSpeed(400 + bonus)
+        end
+    end
 
 
     local effectID = "lightning_speed_stack_" .. CurTime() .. "_" .. math.random(1, 9999)
@@ -168,8 +175,18 @@ end
         local s = ply.LightningSpeedStacks
         local newBonus = s * 500
 
-        ply:SetWalkSpeed(200 + newBonus)
-        ply:SetRunSpeed(400 + newBonus)
+        if SERVER then
+            if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+                if s > 0 then
+                    EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", newBonus)
+                else
+                    EQUIPMENT.SetExternalSpeedBonus(ply, "book_lightning_storm", nil)
+                end
+            else
+                ply:SetWalkSpeed(200 + newBonus)
+                ply:SetRunSpeed(400 + newBonus)
+            end
+        end
     end)
 end
 function SWEP:LightningStormAttack()
@@ -224,6 +241,7 @@ end
                     dmginfo:SetAttacker(ply)
                     dmginfo:SetInflictor(self)
                     dmginfo:SetDamageType(DMG_SHOCK)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                     ent:TakeDamageInfo(dmginfo)
                     ent:EmitSound("npc/assassin/ball_zap1.wav", 70, 120)
                 end

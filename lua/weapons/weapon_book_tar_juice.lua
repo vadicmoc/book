@@ -177,7 +177,13 @@ hook.Add("Think", "BlackBallDamageThink", function()
             if center:DistToSqr(pos) <= radiusSqr
             or feet:DistToSqr(pos) <= radiusSqr then
 
-                ply:TakeDamage(BALL_DAMAGE, ball.Owner or ball, ball)
+                local damageInfo = DamageInfo()
+                damageInfo:SetDamage(BALL_DAMAGE)
+                damageInfo:SetAttacker(IsValid(ball.Owner) and ball.Owner or ball)
+                damageInfo:SetInflictor(ball)
+                damageInfo:SetDamageType(DMG_GENERIC)
+                if LOTB_SetDamageType then LOTB_SetDamageType(damageInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
+                ply:TakeDamageInfo(damageInfo)
                 ply:EmitSound("npc/antlion/antlion_shoot1.wav", 75, 100)
 
                 SafeRemoveEntity(ball)
@@ -201,7 +207,13 @@ hook.Add("Think", "BlackBallDamageThink", function()
             if center:DistToSqr(pos) <= radiusSqr
             or feet:DistToSqr(pos) <= radiusSqr then
 
-                npc:TakeDamage(BALL_DAMAGE, ball.Owner or ball, ball)
+                local damageInfo = DamageInfo()
+                damageInfo:SetDamage(BALL_DAMAGE)
+                damageInfo:SetAttacker(IsValid(ball.Owner) and ball.Owner or ball)
+                damageInfo:SetInflictor(ball)
+                damageInfo:SetDamageType(DMG_GENERIC)
+                if LOTB_SetDamageType then LOTB_SetDamageType(damageInfo, LOTB_DAMAGE_TYPES.MAGICAL) end
+                npc:TakeDamageInfo(damageInfo)
 
                 SafeRemoveEntity(ball)
                 table.remove(activeBalls, i)

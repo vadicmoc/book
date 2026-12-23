@@ -432,6 +432,7 @@ function SWEP:Reload()
             dmg:SetInflictor(self)
             dmg:SetDamage(orbCount * self.DashDamagePerOrb)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 

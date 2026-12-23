@@ -139,6 +139,7 @@ function ENT:ExplodeBlackHole()
         dmg:SetAttacker(IsValid(self.Owner) and self.Owner or self)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_GENERIC)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PURE) end
 
         ent:TakeDamageInfo(dmg)
 

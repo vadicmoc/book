@@ -5,6 +5,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Dark Arts' Ritual Sword"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
 
@@ -69,6 +70,12 @@ SWEP.LMB_Damage   = 24
 SWEP.LMB_Range    = 75
 SWEP.LMB_Angle    = math.cos(math.rad(20))
 SWEP.LMB_Cooldown = 0.8
+SWEP.DirectionalSwingRange = 75
+SWEP.DirectionalSwingHull = 14
+SWEP.DirectionalSwingDamage = 24
+SWEP.DirectionalSwingForce = 600
+SWEP.DirectionalSwingDamageCustom = 666000
+SWEP.DirectionalSwingColor = Color(105, 35, 155, 235)
 SWEP.MarkMultiplier = 1.5
 SWEP.RMB_DashPower    = 1500
 SWEP.RMB_Cooldown     = 2
@@ -131,9 +138,11 @@ function SWEP:DoSimpleSlash()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(dir * 600)
             dmg:SetDamagePosition(tr.HitPos)
-            dmg:SetDamageCustom(666001)   -- метка для GhostMark_DamageBoost
+            dmg:SetDamageCustom(666000)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end   -- метка для GhostMark_DamageBoost
             ent:TakeDamageInfo(dmg)
         end
 
@@ -180,23 +189,31 @@ function SWEP:DoSimpleSlash()
     end
 end
 
+SWEP.DirectionalSwingAnimationDelay = 0.2
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextPrimaryFire() then return end
+    if self.DirectionalSwingActive then return end
 
     local ply = self:GetOwner()
+    if not IsValid(ply) or ply.GhostActive then return end
+
+    if not self:StartDirectionalSwing() then return end
+
+    -- Блокируем повторный запуск на всё время выбора направления.
+    self:SetNextPrimaryFire(CurTime() + (self.DirectionalSwingMaxHoldTime or 0.8))
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
     if not IsValid(ply) then return end
-	if ply.GhostActive then return end
-    self:SetNextPrimaryFire(CurTime() + self.LMB_Cooldown)
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 70)
-    ply:ViewPunch(Angle(math.Rand(-10,10), math.Rand(-10,10), math.Rand(-10,10)))
-
-    if SERVER then
-        self:DoSimpleSlash()
-    end
+    ply:ViewPunch(Angle(math.Rand(-3,3), math.Rand(-3,3), math.Rand(-3,3)))
 end
 
 function SWEP:SecondaryAttack()
@@ -273,20 +290,40 @@ function SWEP:ActivateGhost()
     ply.GhostStartAng = ply:EyeAngles()
     ply:SetColor(Color(0,0,0,210))
     ply:SetRenderMode(RENDERMODE_TRANSCOLOR)
-    ply:SetCustomCollisionCheck(true)
+    if SERVER then
+        -- Custom collision callbacks are required only on the server.
+        ply:SetCustomCollisionCheck(true)
+    end
     ply.GhostVictims = {}
+    ply.GhostChainPoints = {}
     ply.GhostTrailPoints = {}
-    ply.GhostOldWalk = ply:GetWalkSpeed()
-    ply.GhostOldRun  = ply:GetRunSpeed()
-
-    ply:SetWalkSpeed(ply.GhostOldWalk * self.GhostSpeedMult)
-    ply:SetRunSpeed(ply.GhostOldRun * self.GhostSpeedMult)
+    if SERVER then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+            ply.GhostUsesDotaSpeed = true
+            EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_darkarts_ghost", self.GhostSpeedMult)
+        else
+            ply.GhostUsesDotaSpeed = false
+            ply.GhostOldWalk = ply:GetWalkSpeed()
+            ply.GhostOldRun  = ply:GetRunSpeed()
+            ply:SetWalkSpeed(ply.GhostOldWalk * self.GhostSpeedMult)
+            ply:SetRunSpeed(ply.GhostOldRun * self.GhostSpeedMult)
+        end
+    end
 
     ply:EmitSound("doors/drawbridge_stop1.wav", 100, 80)
-    ApplyBookEffect(ply, "darkartscd", "Dark Arts Cooldown", 9, Color(70,70,70,255))
+    ApplyBookEffect(ply, "darkartscd", "Dark Arts Cooldown", self.GhostCooldown, Color(70,70,70,255))
 
-    timer.Simple(15, function()
-        RemoveBookEffect(ply,"darkartscd")
+    -- Сохраняем именно эту запись эффекта: старый таймер не должен
+    -- удалить индикатор нового применения способности.
+    local darkArtsCooldownEffect = ply.ActiveBookEffects
+        and ply.ActiveBookEffects["darkartscd"]
+
+    timer.Simple(self.GhostCooldown, function()
+        if not IsValid(ply) or not ply.ActiveBookEffects then return end
+
+        if ply.ActiveBookEffects["darkartscd"] == darkArtsCooldownEffect then
+            RemoveBookEffect(ply, "darkartscd")
+        end
     end)
 
     ApplyBookEffect(ply, "darkarts", "Dark Arts", 3, Color(30,30,30,255))
@@ -303,6 +340,7 @@ end
 
 if SERVER then
     util.AddNetworkString("DarkArts_GhostSmoke")
+    util.AddNetworkString("DarkArts_GhostChains")
 end
 
 function SWEP:DeactivateGhost(returnToStart)
@@ -324,8 +362,13 @@ function SWEP:DeactivateGhost(returnToStart)
         self:SetNWFloat("DarkArtsFillTime", CurTime())
     end
 
-    ply:SetNWBool("GhostActive", false)	
+    ply:SetNWBool("GhostActive", false)
     ply.GhostActive = false
+
+    if SERVER then
+        -- Stop custom collision processing before teleporting the player back.
+        ply:SetCustomCollisionCheck(false)
+    end
 
     if returnToStart and ply.GhostStartPos then
         ply:SetPos(ply.GhostStartPos)
@@ -338,8 +381,17 @@ function SWEP:DeactivateGhost(returnToStart)
     ply:SetMaterial("")
     RemoveBookEffect(ply,"darkarts")
     ply:EmitSound("ambient/levels/labs/teleport_postblast_thunder1.wav", 75, 200)
-    ply:SetWalkSpeed(ply:GetWalkSpeed() / 2)
-    ply:SetRunSpeed(ply:GetRunSpeed() / 2)
+    if SERVER then
+        if ply.GhostUsesDotaSpeed then
+            if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_darkarts_ghost", nil)
+            end
+        else
+            ply:SetWalkSpeed(ply:GetWalkSpeed() / 2)
+            ply:SetRunSpeed(ply:GetRunSpeed() / 2)
+        end
+        ply.GhostUsesDotaSpeed = nil
+    end
 
     if SERVER then
         local radius = 200
@@ -355,6 +407,7 @@ function SWEP:DeactivateGhost(returnToStart)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_DISSOLVE)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
             dmg:SetDamagePosition(ent:GetPos())
             ent:TakeDamageInfo(dmg)
 
@@ -365,15 +418,277 @@ function SWEP:DeactivateGhost(returnToStart)
             end
         end
 
+        -- Send the final chain snapshot so clients can animate it breaking apart.
+        local chainPoints = ply.GhostChainPoints or {}
+        local chainCount = math.min(#chainPoints, 16)
+
+        net.Start("DarkArts_GhostChains")
+        net.WriteEntity(ply)
+        net.WriteBool(true) -- breaking
+        net.WriteUInt(chainCount, 5)
+
+        for i = 1, chainCount do
+            local chainPoint = chainPoints[i]
+            local target = istable(chainPoint) and chainPoint.ent or nil
+            local fallbackPos = istable(chainPoint) and chainPoint.pos or chainPoint
+
+            -- Freeze the last known target positions for the break animation.
+            if IsValid(target) then
+                fallbackPos = target:WorldSpaceCenter()
+            end
+
+            net.WriteVector(fallbackPos)
+        end
+
+        net.Broadcast()
+
         net.Start("DarkArts_GhostSmoke")
         net.WriteEntity(ply)
         net.Broadcast()
     end
+
+    ply.GhostChainPoints = nil
     ply.GhostStartPos = nil
     ply.GhostStartAng = nil
 end
 
 if CLIENT then
+    local darkArtsChainBursts = {}
+    local darkArtsActiveChains = {}
+
+    net.Receive("DarkArts_GhostChains", function()
+        local ply = net.ReadEntity()
+        local breaking = net.ReadBool()
+        local count = net.ReadUInt(5)
+        if count > 16 then return end
+
+        local points = {}
+        if breaking then
+            for i = 1, count do
+                points[i] = net.ReadVector()
+            end
+        else
+            for i = 1, count do
+                points[i] = {
+                    ent = net.ReadEntity(),
+                    pos = net.ReadVector()
+                }
+            end
+        end
+
+        if not IsValid(ply) then return end
+
+        if breaking then
+            darkArtsActiveChains[ply] = nil
+
+            if count >= 2 then
+                darkArtsChainBursts[#darkArtsChainBursts + 1] = {
+                    points = points,
+                    startTime = CurTime(),
+                    duration = 0.9
+                }
+            end
+
+            -- The separate return chain also snaps when Shadow Form ends.
+            if count >= 1 then
+                darkArtsChainBursts[#darkArtsChainBursts + 1] = {
+                    points = { points[count], ply:WorldSpaceCenter() },
+                    startTime = CurTime(),
+                    duration = 0.9
+                }
+            end
+        else
+            -- Replace the snapshot immediately: the visible chain grows as
+            -- soon as another target is crossed during Shadow Form.
+            darkArtsActiveChains[ply] = points
+        end
+
+        -- A few dark fragments mark the points where the chain was anchored.
+        if breaking then
+        for _, point in ipairs(points) do
+            local emitter = ParticleEmitter(point)
+            if emitter then
+                for i = 1, 3 do
+                    local particle = emitter:Add("particle/particle_smokegrenade", point)
+                    if particle then
+                        particle:SetVelocity(VectorRand() * math.Rand(35, 90) + Vector(0, 0, 25))
+                        particle:SetDieTime(math.Rand(0.35, 0.7))
+                        particle:SetStartAlpha(150)
+                        particle:SetEndAlpha(0)
+                        particle:SetStartSize(math.Rand(5, 9))
+                        particle:SetEndSize(math.Rand(16, 24))
+                        particle:SetColor(8, 6, 12)
+                        particle:SetAirResistance(90)
+                    end
+                end
+                emitter:Finish()
+            end
+        end
+        end
+    end)
+
+    local chainMaterial = Material("cable/rope")
+
+    local function DrawDarkArtsChainLink(center, axis, side, halfLength, radius, alpha)
+        local points = {}
+        local segments = 8
+
+        for i = 0, segments do
+            local angle = (i / segments) * math.pi * 2
+            points[i + 1] = center
+                + axis * (math.cos(angle) * halfLength)
+                + side * (math.sin(angle) * radius)
+        end
+
+        for i = 1, segments do
+            render.DrawBeam(points[i], points[i + 1], 2.8, 0, 1, Color(5, 4, 8, alpha))
+        end
+    end
+
+    hook.Add("PostDrawTranslucentRenderables", "DarkArts_GhostChainsRender", function()
+        if next(darkArtsActiveChains) == nil and #darkArtsChainBursts == 0 then return end
+
+        render.SetMaterial(chainMaterial)
+
+        -- Persistent chains remain visible for the entire Shadow Form.
+        for ply, points in pairs(darkArtsActiveChains) do
+            if not IsValid(ply) or not ply:GetNWBool("GhostActive", false) then
+                darkArtsActiveChains[ply] = nil
+                continue
+            end
+
+            local livePoints = {}
+            for i = 1, #points do
+                local point = points[i]
+                if IsValid(point.ent) then
+                    livePoints[i] = point.ent:WorldSpaceCenter()
+                else
+                    livePoints[i] = point.pos
+                end
+            end
+
+            -- Original chain: connects every crossed target in sequence.
+            for segmentIndex = 1, #livePoints - 1 do
+                local startPos = livePoints[segmentIndex]
+                local endPos = livePoints[segmentIndex + 1]
+                local delta = endPos - startPos
+                local length = delta:Length()
+                if length < 2 then continue end
+
+                local axis = delta / length
+                local reference = math.abs(axis.z) > 0.92 and Vector(0, 1, 0) or Vector(0, 0, 1)
+                local side = axis:Cross(reference):GetNormalized()
+                local linkCount = math.Clamp(math.floor(length / 10), 2, 40)
+
+                for linkIndex = 1, linkCount do
+                    local fraction = (linkIndex - 0.5) / linkCount
+                    local center = LerpVector(fraction, startPos, endPos)
+                    local linkAxis = axis
+                    local linkSide = side
+
+                    if (linkIndex + segmentIndex) % 2 == 0 then
+                        linkAxis = side
+                        linkSide = axis
+                    end
+
+                    DrawDarkArtsChainLink(center, linkAxis, linkSide, 5, 2.5, 245)
+                end
+            end
+
+            -- Additional live chain: always connects the newest target directly
+            -- to the Shadow Form owner, independently of the target-to-target chain.
+            local lastTargetPos = livePoints[#livePoints]
+            if lastTargetPos then
+                local ownerPos = ply:WorldSpaceCenter()
+                local delta = ownerPos - lastTargetPos
+                local length = delta:Length()
+
+                if length >= 2 then
+                    local axis = delta / length
+                    local reference = math.abs(axis.z) > 0.92 and Vector(0, 1, 0) or Vector(0, 0, 1)
+                    local side = axis:Cross(reference):GetNormalized()
+                    local linkCount = math.Clamp(math.floor(length / 10), 2, 40)
+
+                    for linkIndex = 1, linkCount do
+                        local fraction = (linkIndex - 0.5) / linkCount
+                        local center = LerpVector(fraction, lastTargetPos, ownerPos)
+                        local linkAxis = axis
+                        local linkSide = side
+
+                        if linkIndex % 2 == 0 then
+                            linkAxis = side
+                            linkSide = axis
+                        end
+
+                        DrawDarkArtsChainLink(center, linkAxis, linkSide, 5, 2.5, 245)
+                    end
+                end
+            end
+        end
+
+        for burstIndex = #darkArtsChainBursts, 1, -1 do
+            local burst = darkArtsChainBursts[burstIndex]
+            local progress = (CurTime() - burst.startTime) / burst.duration
+
+            if progress >= 1 then
+                table.remove(darkArtsChainBursts, burstIndex)
+                continue
+            end
+
+            local fade = 1 - math.Clamp(progress, 0, 1)
+            local spread = progress * progress * 24
+            local alpha = math.floor(245 * fade)
+
+            for segmentIndex = 1, #burst.points - 1 do
+                local startPos = burst.points[segmentIndex]
+                local endPos = burst.points[segmentIndex + 1]
+                local delta = endPos - startPos
+                local length = delta:Length()
+
+                if length < 2 then continue end
+
+                local axis = delta / length
+                local reference = math.abs(axis.z) > 0.92 and Vector(0, 1, 0) or Vector(0, 0, 1)
+                local side = axis:Cross(reference):GetNormalized()
+                local up = axis:Cross(side):GetNormalized()
+                local linkCount = math.Clamp(math.floor(length / 10), 2, 40)
+
+                for linkIndex = 1, linkCount do
+                    -- The links progressively separate and some disappear first,
+                    -- giving the impression that the chain is snapping apart.
+                    if progress > 0.48 and ((linkIndex + segmentIndex) % 4 == 0) then
+                        continue
+                    end
+
+                    local fraction = (linkIndex - 0.5) / linkCount
+                    local center = LerpVector(fraction, startPos, endPos)
+                    local direction = ((linkIndex + segmentIndex) % 2 == 0) and 1 or -1
+                    local wobble = math.sin(linkIndex * 1.7 + segmentIndex) * spread * 0.35
+
+                    center = center
+                        + side * (direction * spread)
+                        + up * wobble
+
+                    local linkAxis = axis
+                    local linkSide = side
+                    if (linkIndex + segmentIndex) % 2 == 0 then
+                        linkAxis = side
+                        linkSide = axis
+                    end
+
+                    DrawDarkArtsChainLink(
+                        center,
+                        linkAxis,
+                        linkSide,
+                        5 + progress * 3,
+                        2.5 + progress * 7,
+                        alpha
+                    )
+                end
+            end
+        end
+    end)
+
     net.Receive("DarkArts_GhostSmoke", function()
         local ply = net.ReadEntity()
         if not IsValid(ply) then return end
@@ -405,6 +720,10 @@ end
 function SWEP:Think()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
+
+    -- Обновление направления и завершение взмаха при отпускании ЛКМ.
+    self:UpdateDirectionalSwing()
+
     if not ply.GhostActive then return end
 
     local radius = 60
@@ -417,6 +736,7 @@ function SWEP:Think()
 
         if not ply.GhostVictims[ent] then
             ent.GhostMarked = true
+            local ghostChainPoint = SERVER and ent:WorldSpaceCenter() or nil
 
             if SERVER then
                 ent:SetNWBool("DarkArtsMarked", true)
@@ -428,6 +748,7 @@ function SWEP:Think()
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(dmg)
             end
@@ -435,6 +756,38 @@ function SWEP:Think()
             ent:EmitSound("physics/metal/metal_sheet_impact_bullet2.wav", 100, 60)
 
             ply.GhostVictims[ent] = true
+
+            if SERVER then
+                ply.GhostChainPoints = ply.GhostChainPoints or {}
+                local chainPoints = ply.GhostChainPoints
+                local previousPoint = chainPoints[#chainPoints]
+                local previousPos = istable(previousPoint) and previousPoint.pos or previousPoint
+
+                -- Keep the target entity as an anchor so the chain follows it.
+                -- The captured position is retained as a fallback if it is removed.
+                if ghostChainPoint and #chainPoints < 16
+                    and (not previousPos or previousPos:DistToSqr(ghostChainPoint) > 256) then
+                    chainPoints[#chainPoints + 1] = {
+                        ent = ent,
+                        pos = ghostChainPoint
+                    }
+
+                    -- Stream the updated chain to every client immediately.
+                    -- Clients draw it persistently until Shadow Form ends.
+                    net.Start("DarkArts_GhostChains")
+                    net.WriteEntity(ply)
+                    net.WriteBool(false) -- active, not breaking
+                    net.WriteUInt(#chainPoints, 5)
+
+                    for i = 1, #chainPoints do
+                        local chainPoint = chainPoints[i]
+                        net.WriteEntity(IsValid(chainPoint.ent) and chainPoint.ent or NULL)
+                        net.WriteVector(chainPoint.pos)
+                    end
+
+                    net.Broadcast()
+                end
+            end
         end
 
      
@@ -491,7 +844,7 @@ hook.Add("EntityTakeDamage", "GhostMark_DamageBoost", function(target, dmginfo)
         return
     end
 
-    if dmginfo:GetDamageCustom() ~= 666001 then
+    if bit.band(dmginfo:GetDamageCustom() or 0, bit.bnot(3)) ~= 666000 then
         return
     end
 
@@ -508,14 +861,24 @@ end)
 hook.Add("ShouldCollide", "GhostForm_NoPlayerCollision", function(ent1, ent2)
     if not IsValid(ent1) or not IsValid(ent2) then return end
 
+    -- Dota creeps are NextBots, not regular NPCs. Let Shadow Form pass
+    -- through creeps explicitly, while keeping world and prop collisions intact.
+    local function IsDotaCreep(ent)
+        if not IsValid(ent) then return false end
+        if ent.CreepClass ~= nil then return true end
+
+        local class = ent:GetClass()
+        return string.StartWith(class, "book_dota_creep_")
+    end
+
     if ent1:IsPlayer() and ent1.GhostActive then
-        if ent2:IsPlayer() or ent2:IsNPC() then
+        if ent2:IsPlayer() or ent2:IsNPC() or IsDotaCreep(ent2) then
             return false
         end
     end
 
     if ent2:IsPlayer() and ent2.GhostActive then
-        if ent1:IsPlayer() or ent1:IsNPC() then
+        if ent1:IsPlayer() or ent1:IsNPC() or IsDotaCreep(ent1) then
             return false
         end
     end

@@ -180,12 +180,14 @@ function ENT:Explode()
         dmg:SetAttacker(IsValid(owner) and owner or self)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_BURN)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         dmg:SetDamageForce((ent:WorldSpaceCenter() - pos):GetNormalized() * 400)
         ent:TakeDamageInfo(dmg)
 
         -- Ignite только для живых
         if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
+            if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 2) end
             ent:Ignite(2, 0)
         end
 

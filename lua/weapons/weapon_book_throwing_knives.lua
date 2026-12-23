@@ -5,6 +5,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Elegance' Throwing Knives"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 
 SWEP.Purpose      = "A pair of ritual daggers: one heavy blade for melee attacks, three lighter knives for throwing."
 SWEP.Instructions = "LMB - Slash with the main blade; RMB - Throw a knife; Reload - Knife Barrage. Flying knife deals 1.5x more damage if it's airtime is >0.6s."
@@ -198,6 +199,7 @@ function SWEP:PrimaryAttack()
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(tr.HitPos)
         dmg:SetDamageForce(ply:GetAimVector() * 600)
         tr.Entity:TakeDamageInfo(dmg)

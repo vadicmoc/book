@@ -5,6 +5,7 @@ end
 
 
 SWEP.Base = "weapon_book_base_melee"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.PrintName = "'Ribcage' Dread Scythe"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
@@ -83,10 +84,11 @@ SWEP.Primary.Automatic = false
 SWEP.LMB_Damage = 42
 SWEP.LMB_Range = 70
 SWEP.LMB_Angle = math.cos(math.rad(115)) 
-SWEP.LMB_Cooldown = 2
+SWEP.LMB_Cooldown = 1.2
 SWEP.LMB_Lunge = 300 
 
 SWEP.RMB_HeavyDamage = 64
+SWEP.RMB_PlayerKnockbackScale = 1 / 3 -- игроки получают втрое меньше отталкивания
 SWEP.RMB_HeavyRange = 95
 SWEP.RMB_HeavyAngle = math.cos(math.rad(20))
 SWEP.RMB_LightDamage = 24
@@ -109,7 +111,8 @@ function SWEP:DoScytheSlash(damage, range, dot, launch)
         1200,
         function(ent, dir, actualDamage)
             if launch and (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then
-                ent:SetVelocity(dir * 450 + Vector(0, 0, 420))
+                local launchScale = ent:IsPlayer() and (self.RMB_PlayerKnockbackScale or (1 / 3)) or 1
+                ent:SetVelocity((dir * 450 + Vector(0, 0, 420)) * launchScale)
             end
 
             ent:EmitSound("weapons/knife/knife_hit1.wav", 100, 60)
@@ -117,45 +120,72 @@ function SWEP:DoScytheSlash(damage, range, dot, launch)
 
             sound.Play("weapons/knife/knife_hit1.wav", ent:GetPos(), 100, 90)
         end,
-        true  -- bulletFx: рана через FireBullets
+        true, -- bulletFx: рана через FireBullets
+        self.RMB_PlayerKnockbackScale or (1 / 3)
     )
 end
+-- Первый удар (ЛКМ) использует направленный замах из weapon_book_base_melee.
+-- RMB-комбо ниже остаётся мгновенным и не требует выбора направления.
+SWEP.DirectionalSwingAnimationDelay = 0.2
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+-- Настройки кастомного замаха:
+SWEP.DirectionalSwingLength = 110      -- дальность удара и длина воздушного следа (Dark Arts: 75)
+SWEP.DirectionalSwingWidth = 24        -- радиус хитбокса (Dark Arts: 14)
+SWEP.DirectionalSwingVisualWidth = 16  -- визуальная толщина следа (Dark Arts: 8)
+SWEP.DirectionalSwingColor = Color(190, 65, 225, 235)
+SWEP.DirectionalSwingRange = 70        -- резервное значение для совместимости
+SWEP.DirectionalSwingHull = 14         -- резервное значение для старых настроек
+SWEP.DirectionalSwingDamage = 42
+SWEP.DirectionalSwingForce = 1200
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingBulletFx = true
+
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextPrimaryFire() then return end
-	if self.IsUlting then return end
+    if self.IsUlting or self.DirectionalSwingActive then return end
+
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    self:SetNextPrimaryFire(CurTime() + self.LMB_Cooldown)
+    if not self:StartDirectionalSwing() then return end
 
-    self.LastLMBTime = CurTime()
+    -- Блокируем повторный ЛКМ на время подготовки взмаха.
+    self:SetNextPrimaryFire(CurTime() + self.DirectionalSwingMaxHoldTime)
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 100, 80)
-						                        ply:ViewPunch(Angle(math.Rand(-10,10), math.Rand(-50,10), math.Rand(-10,10)))
+    ply:ViewPunch(Angle(
+        math.Rand(-10, 10),
+        math.Rand(-50, 10),
+        math.Rand(-10, 10)
+    ))
 
+    -- Сохраняем характерный рывок косы, но выполняем его вместе с анимацией.
     ply:SetVelocity(ply:GetAimVector() * self.LMB_Lunge)
 
-    if SERVER then
-        self:DoScytheSlash(
-            self.LMB_Damage,
-            self.LMB_Range,
-            self.LMB_Angle,
-            false
-        )
+    self.Idle = 0
+    if IsValid(ply:GetViewModel()) then
+        self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
     end
-	
-	
-self.Idle = 0
-self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
+end
+
+function SWEP:OnDirectionalSwingComplete()
+    -- Окно RMB-комбо начинается после фактического завершения замаха,
+    -- а не в момент нажатия ЛКМ.
+    self.LastLMBTime = CurTime()
 end
 
 function SWEP:SecondaryAttack()
     if not IsFirstTimePredicted() then return end
     if CurTime() < self:GetNextSecondaryFire() then return end
-	if self.IsUlting then return end
+    if self.IsUlting or self.DirectionalSwingActive then return end
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
@@ -262,7 +292,9 @@ end
 SWEP.UltSpinSpeed = 580 
 
 function SWEP:Think()
-
+    -- This SWEP overrides the base Think, so it must explicitly update
+    -- the shared directional melee state machine.
+    self:UpdateDirectionalSwing()
 
     local owner = self:GetOwner()
     if not IsValid(owner) then return end
@@ -351,6 +383,7 @@ function SWEP:StartBladeStorm()
             local dmg = DamageInfo()
             dmg:SetDamage(self.UltDamage)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamagePosition(ent:WorldSpaceCenter())

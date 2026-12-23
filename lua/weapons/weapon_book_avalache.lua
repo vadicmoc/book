@@ -79,52 +79,23 @@ SWEP.Primary.Automatic = false
 SWEP.Primary.Ammo = "none"
 SWEP.Secondary.Ammo = "none"
 SWEP.Purpose      = "Forged by the ice spirits of the Frost Wastes from a shard of an ancient glacier. Its frozen edge carries the relentless cold of the wasteland itself."
-SWEP.Instructions = "Hold LMB - Charge up Frost Strike, Release LMB - Frost Strike; RMB - Frost Path; Reload - Frost Block; Light Frost Strike has a 33% chance to release 3 ice orbs in diagonal line; Charged Frost Strike releases 7 ice orbs in horizontal line; Passive - Inflicts freeze; Creates Ice Statues"
+SWEP.Instructions = "Hold and move the mouse with LMB to shape the ice swing; release LMB to strike. A successful hit releases guaranteed ice orbs along the swing; RMB - Frost Path; Reload - Frost Block; Passive - Inflicts freeze; Creates Ice Statues"
 
 SWEP.ChargeTimeMax = 2.4
-SWEP.MinDamage = 18
-SWEP.MaxDamage = 24
-SWEP.SlashRange = 90
-SWEP.SlashAngle = math.cos(math.rad(20))
-SWEP.SkullChargeThreshold = 1.2
-
 SWEP.ViewModelFOV_Default = 70
-SWEP.ViewModelFOV_Charged = 50
 
 
 function SWEP:PrimaryAttack()
-
-    if not IsFirstTimePredicted() then
-        return
-    end
+    if not IsFirstTimePredicted() then return end
 
     local ply = self:GetOwner()
+    if not IsValid(ply) then return end
+    if CurTime() < self:GetNextPrimaryFire() then return end
 
-    if not IsValid(ply) then
-        return
-    end
+    self.DirectionalSwingHit = false
+    self:StartDirectionalSwing()
 
-    if not self.IsCharging then
-
-        self.IsCharging = true
-
-        -- Основное время начала заряда
-        self.LMB_HoldStart = CurTime()
-        self.ChargeStart = self.LMB_HoldStart
-
-        -- Сбрасываем звуковые пороги
-        self.S1 = 0
-        self.S2 = 0
-        self.S3 = 0
-
-        ply:EmitSound(
-            "physics/plaster/drywall_impact_soft3.wav",
-            100,
-            50
-        )
-
-    end
-
+    ply:EmitSound("physics/plaster/drywall_impact_soft3.wav", 100, 50)
 end
 SWEP.S1 = 0
 SWEP.S2 = 0
@@ -135,6 +106,12 @@ function SWEP:Think()
     if not IsValid(ply) then return end
     self:ThinkSecondaryIce()
     if self.ReloadActive then
+
+        local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
+        self.ReloadDuration = reloadDuration
+        self.ReloadEndTime = self.ReloadEndTime or (CurTime() + reloadDuration)
+        self.ReloadNextShot = self.ReloadNextShot or 0
+        self.ReloadIceBallInterval = self.ReloadIceBallInterval or SWEP.ReloadIceBallInterval or 0.04
 
         if CurTime() >= self.ReloadEndTime then
 
@@ -170,7 +147,7 @@ function SWEP:Think()
 
             -- Игрок просто стоит на месте — камеру не крутим.
             -- Осколки летят в случайных направлениях.
-            if SERVER and CurTime() >= self.ReloadNextShot then
+            if SERVER and CurTime() >= (self.ReloadNextShot or 0) then
 
                 self.ReloadNextShot =
                     CurTime() + self.ReloadIceBallInterval
@@ -183,85 +160,12 @@ function SWEP:Think()
 
     end
 
-    -- дальше идёт твой существующий Think()
-	
-   if ply:KeyDown(IN_ATTACK) and CurTime() >= self:GetNextPrimaryFire() then
-        self:SetHoldType("melee")
-        if not self.LMB_HoldStart then
-            self.LMB_HoldStart = CurTime()
-        end
+    -- Направленный удар: сервер отслеживает движение взгляда,
+    -- отпускание ЛКМ завершает взмах.
+    self:UpdateDirectionalSwing()
 
-        local chargeProgress = math.min((CurTime() - self.LMB_HoldStart) / self.ChargeTimeMax, 1)
 
-        local targetFOV = self.ViewModelFOV_Default - 
-                          (self.ViewModelFOV_Default - self.ViewModelFOV_Charged) * chargeProgress
-						          local holdTimeS = math.min(CurTime() - self.LMB_HoldStart, self.ChargeTimeMax)
-
-		 if holdTimeS >= self.SkullChargeThreshold and self.S1 == 0 then
-		 self.S1 = 1
-		        ply:EmitSound("player/footsteps/chainlink2.wav", 50, 50 )
-end				  
- if holdTimeS >= self.ChargeTimeMax and self.S2 == 0  then
- self.S2 = 1
-		        ply:EmitSound("player/footsteps/chainlink2.wav", 50, 25 )
-end
- if holdTimeS >= 0.1 and self.S3 == 0  then
- self.S3 = 1
-		        ply:EmitSound("player/footsteps/chainlink2.wav", 50, 150 )
-end
-        self.ViewModelFOV = targetFOV
-
-    elseif self.LMB_HoldStart then
-
-        local holdTime = math.min(CurTime() - self.LMB_HoldStart, self.ChargeTimeMax)
-        local frac = holdTime / self.ChargeTimeMax
-
-        local damage = Lerp(frac, self.MinDamage, self.MaxDamage)
-
-		                        ply:ViewPunch(Angle(math.Rand(-10,10), math.Rand(-10,10), math.Rand(-10,10)))
-
-        self:SetHoldType("melee2")
- ply:SetAnimation(PLAYER_ATTACK1)
-     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
-  ply:EmitSound("weapons/Deathknight_Froststrike1.ogg", 100, 100 - frac * 30)
-
-if SERVER then
-
-    self:DoChargedSlash(damage)
-
-    -- Полный заряд: 5 шаров
-    if holdTime >= self.SkullChargeThreshold then
-
-        ply:EmitSound(
-            "weapons/DeathKnight_DeathpactCaster.ogg",
-            100,
-            100
-        )
-
-        self:SpawnIceBalls()
-
-    -- Незаряженный удар: 33% шанс на 3 шара
-    elseif holdTime < 0.67 then
-
-        if math.random(1, 100) <= self.ShortIceBallChance then
-            self:SpawnShortIceBalls()
-        end
-
-    end
-end
-
-        self.ViewModelFOV = self.ViewModelFOV_Default
-self.Idle = 0
-self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
-
-        self.LMB_HoldStart = nil
-self.IsCharging = false
-self:SetNextPrimaryFire(CurTime() + 1)
-    end
-	
-
-	
-	if self.IdleTimer <= CurTime() then
+	if (self.IdleTimer or 0) <= CurTime() then
 if self.Idle == 0 then
 self.Idle = 1
 end
@@ -274,34 +178,73 @@ end
 
 
 
-function SWEP:DoChargedSlash(damage)
+-- Ледяной эффект направленного удара.
+SWEP.DirectionalSwingLength = 95
+SWEP.DirectionalSwingCooldown = 2 -- 40% longer than the base 0.8s cooldown
+SWEP.DirectionalSwingWidth = 32
+SWEP.DirectionalSwingVisualWidth = 48
+SWEP.DirectionalSwingSamples = 18
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+SWEP.DirectionalSwingAnimationDelay = 0.18
+SWEP.DirectionalSwingDamage = 24
+SWEP.DirectionalSwingForce = 900
+SWEP.DirectionalSwingBulletFx = true
+SWEP.DirectionalSwingColor = Color(135, 225, 255, 245)
+
+function SWEP:OnDirectionalSwingAnimation()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    self.ViewModelFOV = 70
-    self.S1, self.S2, self.S3 = 0, 0, 0
+    ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 50)
+    ply:SetAnimation(PLAYER_ATTACK1)
+    self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
+    self.Idle = 0
+    self.IdleTimer =
+        CurTime() + self.Owner:GetViewModel():SequenceDuration()
 
-    -- ИЗМЕНЕНИЕ ЗДЕСЬ:
-    -- Вместо SlashRange и SlashAngle используем range и width
-    self:ApplyHullHit(
-        self.SlashRange, -- range (длина удара, 95)
-        25,              -- width (ширина коробки, 25 - подбери под себя)
-        damage, 
-        800 + damage * 10,
-        function(ent, dir, actualDamage)
-            if AddIceDamage and actualDamage > 0 then
-                AddIceDamage(ent, actualDamage)
-            end
-            if IsValid(ent) and ent.Health and ent:Health() <= 0 then
-                self:CreateIceStatue(ent, ply)
-            end
-            ent:EmitSound("weapons/SPELL_DK_Obliterate_Cast_01.ogg", 100, 100)
-            if ent:IsPlayer() then
-                ent:ViewPunch(Angle(math.Rand(-22,22), math.Rand(-22,22), math.Rand(-22,22)))
-            end
-        end,
-        true  -- bulletFx
-    )
+end
+
+function SWEP:OnDirectionalSwingHit(tr, damage)
+    local ent = tr.Entity
+    local ply = self:GetOwner()
+    if not IsValid(ent) or not IsValid(ply) then return end
+
+    self.DirectionalSwingHit = true
+
+    if AddIceDamage then
+        AddIceDamage(ent, damage)
+    end
+
+    ent:EmitSound("weapons/SPELL_DK_Obliterate_Cast_01.ogg", 100, 100)
+
+    if ent:IsPlayer() then
+        ent:ViewPunch(Angle(math.Rand(-22, 22), math.Rand(-22, 22), math.Rand(-22, 22)))
+    end
+
+    if ent.Health and ent:Health() <= 0 then
+        self:CreateIceStatue(ent, ply)
+    end
+end
+
+function SWEP:OnDirectionalSwingComplete(startAngle, endAngle)
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
+
+    if self.DirectionalSwingHit then
+        ply:EmitSound("weapons/DeathKnight_DeathpactCaster.ogg", 100, 100)
+    end
+
+    -- Ice orbs are released only after a real directional swing.
+    -- The base melee class marks short/no-movement attacks as point strikes.
+    if not self.DirectionalSwingWasPointStrike then
+        self:SpawnIceBallsAlongSwing(startAngle, endAngle)
+    end
+
+    self.DirectionalSwingHit = false
+    self.ViewModelFOV = self.ViewModelFOV_Default or 70
+    self.Idle = 0
+    self.IdleTimer = CurTime() + 0.5
 end
 
 function SWEP:CreateIceStatue(victim, owner)
@@ -330,125 +273,47 @@ SWEP.IceBallSpeed = 850
 SWEP.IceBallLifeTime = 3
 SWEP.IceBallSpread = 8
 SWEP.IceBallUpward = 60
-SWEP.ShortIceBallChance = 33
-SWEP.ShortIceBallCount = 3
-SWEP.ShortIceBallSpread = 8
-SWEP.ShortIceBallSpeed = 850
-SWEP.ShortIceBallUpward = 60
-SWEP.ShortIceBallLifeTime = 3
-function SWEP:SpawnIceBalls()
-
-    if CLIENT then return end
+function SWEP:SpawnIceBallsAlongSwing(startAngle, endAngle)
+    if not SERVER then return end
 
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    local aim = ply:GetAimVector()
-    local eyeAng = ply:EyeAngles()
+    local range = self.DirectionalSwingLength or 160
+    local spacing = 25
 
-    -- Точка появления перед игроком
-    local spawnPos = ply:GetShootPos() + aim * 40
+    -- Один снаряд на каждые 4 единицы длины трейcера.
+    -- Минимум два снаряда гарантирует появление на обоих краях взмаха.
+    local count = math.max(2, math.floor(range / spacing) + 1)
+    local origin = ply:GetShootPos()
 
-    -- 5 шаров: от левого к правому
-    for i = 1, self.IceBallCount do
+    for i = 1, count do
+        local fraction = (i - 1) / (count - 1)
+        local swingAngle = Angle(
+            startAngle.p + math.AngleDifference(endAngle.p, startAngle.p) * fraction,
+            startAngle.y + math.AngleDifference(endAngle.y, startAngle.y) * fraction,
+            0
+        )
 
+        local direction = swingAngle:Forward()
         local ent = ents.Create("ent_avalanche_iceball")
         if not IsValid(ent) then continue end
 
-        local offset = i - ((self.IceBallCount + 1) / 2)
-
-        ent:SetPos(spawnPos)
-        ent:SetAngles(eyeAng)
+        ent:SetPos(origin + direction * 40)
+        ent:SetAngles(swingAngle)
         ent:SetOwner(ply)
-
         ent.IceBallIndex = i
         ent.IceBallOwner = ply
-
         ent:Spawn()
         ent:Activate()
 
-        -- Разброс по горизонтали
-        local direction = Angle(
-            eyeAng.p + 0,
-            eyeAng.y + offset * self.IceBallSpread,
-            0
-        ):Forward()
-
-        -- Добавляем вертикальный импульс,
-        -- чтобы каждый шар летел по дуге
-        local velocity =
+        ent:SetVelocity(
             direction * self.IceBallSpeed +
             Vector(0, 0, self.IceBallUpward)
-
-        ent:SetVelocity(velocity)
+        )
 
         timer.Simple(self.IceBallLifeTime, function()
-            if IsValid(ent) then
-                ent:Remove()
-            end
-        end)
-    end
-end
-
-function SWEP:SpawnShortIceBalls()
-
-    if CLIENT then return end
-
-    local ply = self:GetOwner()
-    if not IsValid(ply) then return end
-
-    local eyeAng = ply:EyeAngles()
-
-    local spawnPos = ply:GetShootPos() + ply:GetAimVector() * 40
-
-    for i = 1, self.ShortIceBallCount do
-
-        local ent = ents.Create("ent_avalanche_iceball")
-        if not IsValid(ent) then continue end
-
-        -- Позиции:
-        -- 1 = ниже/слева
-        -- 2 = центр
-        -- 3 = выше/справа
-        --
-        -- В итоге формация получается:
-        --
-        --       ●
-        --     ●
-        --   ●
-        --
-        -- то есть диагональ /
-
-        local offset = i - 2
-
-        ent:SetPos(spawnPos)
-        ent:SetAngles(eyeAng)
-        ent:SetOwner(ply)
-
-        ent.IceBallIndex = i
-        ent.IceBallOwner = ply
-
-        ent:Spawn()
-        ent:Activate()
-
-        local direction = Angle(
-            eyeAng.p + offset * self.ShortIceBallSpread,
-            eyeAng.y + offset * self.ShortIceBallSpread,
-            0
-        ):Forward()
-
-        local velocity =
-            direction * self.ShortIceBallSpeed +
-            Vector(0, 0, self.ShortIceBallUpward)
-
-        ent:SetVelocity(velocity)
-
-        timer.Simple(self.ShortIceBallLifeTime, function()
-
-            if IsValid(ent) then
-                ent:Remove()
-            end
-
+            if IsValid(ent) then ent:Remove() end
         end)
     end
 end
@@ -458,10 +323,10 @@ SWEP.ReloadCooldown = 12
 SWEP.ReloadIceBallInterval = 0.04
 SWEP.ReloadIceBallSpeed = 1250
 SWEP.ReloadIceBallLifeTime = 3
-
 SWEP.ReloadIceBlockModel = "models/props_wasteland/rockcliff01m.mdl"
 SWEP.ReloadIceBlockScale = 0.85
 SWEP.ReloadIceBlockAlpha = 120
+
 function SWEP:CreateReloadIceBlock()
 
     if CLIENT then return end
@@ -513,7 +378,8 @@ function SWEP:CreateReloadIceBlock()
     -- Удаляем автоматически при окончании действия
     local weapon = self
 
-    timer.Simple(self.ReloadDuration, function()
+    local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
+    timer.Simple(reloadDuration, function()
 
         if IsValid(ice) then
             ice:Remove()
@@ -543,12 +409,15 @@ function SWEP:Reload()
     -- Ставим кулдаун (12 секунд)
     self.NextReloadTime = CurTime() + 12
 
+    local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
+    self.ReloadDuration = reloadDuration
+
     self.ReloadActive = true
-    self.ReloadEndTime = CurTime() + self.ReloadDuration
+    self.ReloadEndTime = CurTime() + reloadDuration
     self.ReloadNextShot = 0
 
     self:SetNextPrimaryFire(
-        CurTime() + self.ReloadDuration
+        CurTime() + reloadDuration
     )
 
     -- Запоминаем состояние игрока
@@ -652,12 +521,7 @@ function SWEP:SpawnReloadIceBall()
         50
     )
 
- --   ply:SetAnimation(PLAYER_ATTACK1)
- --   self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 
-    self.Idle = 0
-    self.IdleTimer =
-        CurTime() + self.Owner:GetViewModel():SequenceDuration()
 
     ---------------------------------------------------------
     -- УДАЛЕНИЕ
@@ -1275,6 +1139,7 @@ function SWEP:SpawnSecondaryIceShard(distance)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(groundPos)
         dmg:SetDamageForce(Vector(0, 0, 250))
         ent:TakeDamageInfo(dmg)

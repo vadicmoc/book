@@ -73,7 +73,7 @@ function ENT:Think()
                 dmg:SetAttacker(owner)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_DISSOLVE)
-
+        
                 ent:TakeDamageInfo(dmg)
 ent:EmitSound("buttons/combine_button2.wav",100,70)
                 local ed = EffectData()

@@ -120,7 +120,7 @@ SWEP.BoneModels = {
 -- Идентификатор "нашего" урона взрыва.
 -- Всё, что приходит от позвоночника с другим custom - блокируется.
 -- =========================================================
-local BONE_TYRANT_DMG_CUSTOM = 9001
+local BONE_TYRANT_DMG_CUSTOM = 9000
 
 if SERVER then
     hook.Add("EntityTakeDamage", "BookOfBoneTyrant_BlockPhysDmg", function(target, dmg)
@@ -129,7 +129,7 @@ if SERVER then
         if not inflictor.IsBoneTyrantSpine then return end
 
         -- Пропускаем только наш помеченный взрыв
-        if dmg:GetDamageCustom() == BONE_TYRANT_DMG_CUSTOM then
+        if bit.band(dmg:GetDamageCustom() or 0, bit.bnot(3)) == BONE_TYRANT_DMG_CUSTOM then
             return
         end
 
@@ -312,8 +312,10 @@ function SWEP:SecondaryAttack()
                 dmginfo:SetInflictor(self)
                 dmginfo:SetDamage(10)
                 dmginfo:SetDamageType(DMG_BLAST)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                 -- Маркер: этот урон проходит через наш блокирующий хук
                 dmginfo:SetDamageCustom(BONE_TYRANT_DMG_CUSTOM)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(dmginfo)
             end
         end

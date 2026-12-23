@@ -119,6 +119,9 @@ hook.Add("EntityTakeDamage", "BookReflect_Damage", function(ply, dmginfo)
         di:SetAttacker(ply)
         di:SetInflictor(ply)
         di:SetDamageType(dmginfo:GetDamageType())
+        if LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+            LOTB_SetDamageType(di, LOTB_DAMAGE_TYPES.MAGICAL)
+        end
         attacker:TakeDamageInfo(di)
     end
 end)

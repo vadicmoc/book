@@ -101,6 +101,7 @@ function ENT:Think()
             dmg:SetAttacker(IsValid(owner) and owner or game.GetWorld())
             dmg:SetInflictor(game.GetWorld())
             dmg:SetDamageType(DMG_GENERIC)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
         end

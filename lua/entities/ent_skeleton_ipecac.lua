@@ -95,6 +95,7 @@ function ENT:Explode(tr)
     dmginfo:SetInflictor(self)
     dmginfo:SetDamage(self.Damage)
     dmginfo:SetDamageType(DMG_BLAST)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
 
     for _, ent in ipairs(ents.FindInSphere(pos, self.Radius)) do
         if IsValid(ent) and ent:Health() > 0 then

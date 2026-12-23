@@ -253,6 +253,7 @@ for _, ent in ipairs(ents.FindInSphere(pos + forward * 50, self.Range)) do
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_CLUB)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
     dmg:SetDamageForce(dir * self.PushForce)
     ent:TakeDamageInfo(dmg)
 
@@ -368,11 +369,13 @@ for _, ent in ipairs(ents.FindInSphere(ply:GetPos(), 350)) do
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_BURN)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
     dmg:SetDamageForce(dir * 900)
     ent:TakeDamageInfo(dmg)
 
     if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
         ent:SetVelocity(dir * 900)
+        if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 3) end
         ent:Ignite(3, 0)  -- Ignite работает только на игроках/NPC/nextbot
     else
         local phys = ent:GetPhysicsObject()
@@ -423,9 +426,11 @@ for _, ent in ipairs(ents.FindInSphere(hitPos, 50)) do
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_BURN)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
     ent:TakeDamageInfo(dmg)
 
     if ent:IsPlayer() or ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
+        if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(ent, 1) end
         ent:Ignite(1, 0)
     end
 end
@@ -524,6 +529,7 @@ if SERVER then
                 burn:SetInflictor(target)
                 burn:SetDamageType(DMG_BURN)
                 attacker:TakeDamageInfo(burn)
+                if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(attacker, 1) end
                 attacker:Ignite(1, 0)
             end
         end

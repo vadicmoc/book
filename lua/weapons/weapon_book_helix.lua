@@ -7,6 +7,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Helix' Whirlblade"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 
 SWEP.Purpose = "A blade carried by the winds of war — every strike feeds the storm. Its bearer is never truly still; even the air remembers each swing."
 SWEP.Instructions = "LMB - Slash; RMB - Helix; R - Razor Cyclone; Passive - Counter Helix: 15% chance on > 5 damage to proc Helix"
@@ -126,6 +127,7 @@ SWEP.ViewModelFOV_Charged = 30
 -- Deploy / Initialize
 -- =========================================================
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     self:SetWeaponHoldType(self.HoldType)
     self.Weapon:SendWeaponAnim(ACT_VM_DRAW)
     self.Idle = 0
@@ -305,6 +307,7 @@ function SWEP:PerformHelix(ignoreCooldown)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         local dir = (ent:GetPos() - ply:GetPos())
         dir.z = 0
@@ -481,6 +484,7 @@ function SWEP:DoDash(chargeTime)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             dmg:SetDamageForce((ent:GetPos() - ply:GetPos()):GetNormalized() * 600)
             ent:TakeDamageInfo(dmg)
@@ -672,6 +676,7 @@ function SWEP:Ultimate()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 
@@ -754,6 +759,7 @@ function SWEP:ApplyBleed(target, attacker, dps, duration)
         dmg:SetAttacker(IsValid(attacker) and attacker or target)
         dmg:SetInflictor(IsValid(attacker) and attacker or target)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         target:TakeDamageInfo(dmg)
 
         local e = EffectData()
@@ -772,18 +778,10 @@ if SERVER then
         if not IsValid(target) or not target:IsPlayer() then return end
         if not target:Alive() then return end
 
+        -- Counter Helix is a held-weapon passive: owning the weapon is not enough.
         local wep = target:GetActiveWeapon()
-        if not IsValid(wep) or wep:GetClass() ~= "weapon_book_helix" then
-            local found = nil
-            for _, w in ipairs(target:GetWeapons()) do
-                if IsValid(w) and w:GetClass() == "weapon_book_helix" then
-                    found = w
-                    break
-                end
-            end
-            if not found then return end
-            wep = found
-        end
+        if not IsValid(wep) or wep:GetClass() ~= "weapon_book_helix" then return end
+        if wep:GetOwner() ~= target then return end
 
         local raw = dmg:GetDamage()
         if raw <= wep.HelixPassiveMinDmg then return end

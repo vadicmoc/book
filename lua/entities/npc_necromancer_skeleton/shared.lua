@@ -180,6 +180,7 @@ function ENT:DoAttack(ent)
             dmg:SetAttacker(IsValid(self.OwnerPlayer) and self.OwnerPlayer or self)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
 
             ent:TakeDamageInfo(dmg)
         end

@@ -91,11 +91,18 @@ end
     if not effect.Active then
         effect.Active = true
 
-        effect.OrigWalk = ply:GetWalkSpeed()
-        effect.OrigRun  = ply:GetRunSpeed()
+        -- In Book Dota, route the flat bonus through its shared speed system.
+        -- Outside that gamemode, preserve the original direct speed behavior.
+        if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+            effect.UsesDotaSpeed = true
+            EQUIPMENT.SetExternalSpeedBonus(ply, "book_haste", self.SpeedBonus)
+        else
+            effect.OrigWalk = ply:GetWalkSpeed()
+            effect.OrigRun  = ply:GetRunSpeed()
 
-        ply:SetWalkSpeed(effect.OrigWalk + self.SpeedBonus)
-        ply:SetRunSpeed(effect.OrigRun + self.SpeedBonus)
+            ply:SetWalkSpeed(effect.OrigWalk + self.SpeedBonus)
+            ply:SetRunSpeed(effect.OrigRun + self.SpeedBonus)
+        end
     end
 
     effect.EndTime = CurTime() + self.Duration
@@ -118,8 +125,14 @@ end
             end
 
             if CurTime() >= ply.BookSpeedEffect.EndTime then
-                ply:SetWalkSpeed(ply.BookSpeedEffect.OrigWalk)
-                ply:SetRunSpeed(ply.BookSpeedEffect.OrigRun)
+                if ply.BookSpeedEffect.UsesDotaSpeed then
+                    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+                        EQUIPMENT.SetExternalSpeedBonus(ply, "book_haste", nil)
+                    end
+                else
+                    ply:SetWalkSpeed(ply.BookSpeedEffect.OrigWalk)
+                    ply:SetRunSpeed(ply.BookSpeedEffect.OrigRun)
+                end
 
                 ply.BookSpeedEffect.Active = false
                 ply.BookSpeedEffect = nil

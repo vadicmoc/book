@@ -96,6 +96,7 @@ function ENT:DoHit(target, hitPos, hitNormal)
         dmg:SetAttacker(IsValid(owner) and owner or self)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(hitPos or self:GetPos())
         dmg:SetDamageForce(self.Direction * self.Speed * 0.1)
         target:TakeDamageInfo(dmg)

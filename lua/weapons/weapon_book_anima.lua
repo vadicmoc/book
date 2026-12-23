@@ -413,6 +413,7 @@ timer.Simple(4.5, function()
     dmg:SetAttacker(owner)
     dmg:SetInflictor(inflictor)
     dmg:SetDamageType(DMG_GENERIC)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
 
     target:TakeDamageInfo(dmg)
 

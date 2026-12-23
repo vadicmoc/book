@@ -318,6 +318,7 @@ function SWEP:DoSimpleSlash()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(dir * 600)
             dmg:SetDamagePosition(tr.HitPos)
             ent:TakeDamageInfo(dmg)
@@ -622,7 +623,7 @@ self:SetWeaponHoldType( self.HoldType )
 self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 self.Idle = 0
 self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
-    self:EmitSound("weapons/buster/snd_weaponpull.wav", 100, 100) 
+    self:EmitSound("weapons/buster/snd_weaponpull.wav", 75, 100) 
 
 return true
 end

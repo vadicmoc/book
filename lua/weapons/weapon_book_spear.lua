@@ -160,6 +160,7 @@ function SWEP:DoSpearHit(dmg, range)
         local dmginfo = DamageInfo()
         dmginfo:SetDamage(dmg)
         dmginfo:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmginfo:SetAttacker(ply)
         dmginfo:SetInflictor(self)
         dmginfo:SetDamageForce(dir * dmg * 50)
@@ -272,6 +273,7 @@ end)
                 local dmg = DamageInfo()
                 dmg:SetDamage(ent.RMBKnifeDamage or 12)
                 dmg:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg:SetAttacker(IsValid(ply) and ply or ent)
                 dmg:SetInflictor(IsValid(self) and self or ent)
                 dmg:SetDamageForce(data.OurVelocity or knifeDir * 500)
@@ -640,6 +642,7 @@ function SWEP:Reload()
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SHOCK)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         ent:TakeDamageInfo(dmg)
 

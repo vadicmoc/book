@@ -97,8 +97,12 @@ hook.Add("OnNPCKilled", "BookBloodMomentumNPC", function(npc, attacker)
     attacker:SetAmmo(attacker:GetAmmoCount(attacker.AmmoType or "book_mana") + MANA_PER_KILL, attacker.AmmoType or "book_mana")
 
     attacker._BloodSpeedMult = attacker._BloodSpeedMult + SPEED_PER_KILL
-    attacker:SetWalkSpeed(attacker._BloodBaseWalk * attacker._BloodSpeedMult)
-    attacker:SetRunSpeed(attacker._BloodBaseRun * attacker._BloodSpeedMult)
+    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+        EQUIPMENT.SetExternalSpeedMultiplier(attacker, "book_souldust_rampage", attacker._BloodSpeedMult)
+    else
+        attacker:SetWalkSpeed(attacker._BloodBaseWalk * attacker._BloodSpeedMult)
+        attacker:SetRunSpeed(attacker._BloodBaseRun * attacker._BloodSpeedMult)
+    end
 
     UpdateHUDEffect(attacker)
 end)
@@ -116,8 +120,12 @@ hook.Add("PlayerDeath", "BookBloodMomentumPlayer", function(victim, _, attacker)
     attacker:SetAmmo(attacker:GetAmmoCount(attacker.AmmoType or "book_mana") + MANA_PER_KILL, attacker.AmmoType or "book_mana")
 
     attacker._BloodSpeedMult = attacker._BloodSpeedMult + SPEED_PER_KILL
-    attacker:SetWalkSpeed(attacker._BloodBaseWalk * attacker._BloodSpeedMult)
-    attacker:SetRunSpeed(attacker._BloodBaseRun * attacker._BloodSpeedMult)
+    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+        EQUIPMENT.SetExternalSpeedMultiplier(attacker, "book_souldust_rampage", attacker._BloodSpeedMult)
+    else
+        attacker:SetWalkSpeed(attacker._BloodBaseWalk * attacker._BloodSpeedMult)
+        attacker:SetRunSpeed(attacker._BloodBaseRun * attacker._BloodSpeedMult)
+    end
 
     UpdateHUDEffect(attacker)
 end)
@@ -160,14 +168,26 @@ function SWEP:ApplyEffect(ply)
 
             local dmg = ply._BloodKills * DAMAGE_PER_KILL_END
             if dmg > 0 then
-                ply:TakeDamage(dmg)
+                local backlash = DamageInfo()
+                backlash:SetDamage(dmg)
+                backlash:SetAttacker(game.GetWorld())
+                backlash:SetInflictor(game.GetWorld())
+                backlash:SetDamageType(DMG_GENERIC)
+                if LOTB_SetDamageType then
+                    LOTB_SetDamageType(backlash, LOTB_DAMAGE_TYPES.MAGICAL)
+                end
+                ply:TakeDamageInfo(backlash)
             end
 
-            ply:SetWalkSpeed(ply._BloodBaseWalk)
-            ply:SetRunSpeed(ply._BloodBaseRun)
-
-            ply:SetWalkSpeed(ply._BloodBaseWalk * 0.7)
-            ply:SetRunSpeed(ply._BloodBaseRun * 0.7)
+            if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_souldust_rampage", nil)
+                EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_souldust_rampage_crash", 0.7)
+            else
+                ply:SetWalkSpeed(ply._BloodBaseWalk)
+                ply:SetRunSpeed(ply._BloodBaseRun)
+                ply:SetWalkSpeed(ply._BloodBaseWalk * 0.7)
+                ply:SetRunSpeed(ply._BloodBaseRun * 0.7)
+            end
 
             ApplyBookEffect(
                 ply,
@@ -179,10 +199,13 @@ function SWEP:ApplyEffect(ply)
 
             timer.Simple(SLOW_DURATION_END, function()
                 if IsValid(ply) then
-                    ply:SetWalkSpeed(ply._BloodBaseWalk)
-                    ply:SetRunSpeed(ply._BloodBaseRun)
-					            RemoveBookEffect(ply, "blood_crash")
-	
+                    if SERVER and EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                        EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_souldust_rampage_crash", nil)
+                    else
+                        ply:SetWalkSpeed(ply._BloodBaseWalk)
+                        ply:SetRunSpeed(ply._BloodBaseRun)
+                    end
+                    RemoveBookEffect(ply, "blood_crash")
                 end
             end)
 

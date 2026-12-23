@@ -1,6 +1,7 @@
 AddCSLuaFile()
 
 SWEP.Base = "weapon_book_base_melee"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.PrintName = "'Frostmourne' Runeblade"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
@@ -328,6 +329,7 @@ function SWEP:SpawnSkull()
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_DIRECT)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         ent:TakeDamageInfo(dmg)
 
@@ -431,6 +433,7 @@ timer.Create(timerName, 0.5, self.SnowstormDuration, function()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_GENERIC)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 
@@ -856,6 +859,7 @@ function SWEP:SecondaryAttack()
             local interval = duration / steps
 
             self.ActiveLasso[target] = {ply = ply, endTime = CurTime() + duration}
+            self:StartDeathGripLightning(target, duration)
 
             timer.Create("FrostmourneLasso_" .. target:EntIndex(), interval, steps, function()
                 if not IsValid(target) or not IsValid(ply) then 
@@ -966,6 +970,7 @@ function SWEP:SummonSkeletons()
 			end)
 end
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 

@@ -372,6 +372,9 @@ function ENT:ApplyDamage(target, damage, hitPos, hitNormal)
     dmg:SetAttacker(IsValid(owner) and owner or self)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_GENERIC)
+    if LOTB_SetDamageType then
+        LOTB_SetDamageType(dmg, self.AmmoType == "arc" and LOTB_DAMAGE_TYPES.MAGICAL or LOTB_DAMAGE_TYPES.PHYSICAL)
+    end
     dmg:SetDamagePosition(hitPos or target:WorldSpaceCenter())
     dmg:SetDamageForce(self.Velocity * 0.5)
     target:TakeDamageInfo(dmg)
@@ -625,6 +628,7 @@ function ENT:ApplyBurn(target, mainDamage)
         -- Inflictor обязателен и должен быть валидным
         dmg:SetInflictor(burnAttacker or game.GetWorld())
         dmg:SetDamageType(DMG_BURN)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(target:WorldSpaceCenter())
         target:TakeDamageInfo(dmg)
 

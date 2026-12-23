@@ -5,6 +5,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Maw of the Damned' Runeaxe"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
 
@@ -303,6 +304,7 @@ function SWEP:SpawnSkull()
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_DIRECT)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
         elseif ent.TakeDamage then
@@ -382,6 +384,7 @@ function SWEP:SecondaryAttack()
             local interval = duration / steps
 
             self.ActiveLasso[target] = {ply = ply, endTime = CurTime() + duration}
+            self:StartDeathGripLightning(target, duration)
 
             timer.Create("FrostmourneLasso_" .. target:EntIndex(), interval, steps, function()
                 if not IsValid(target) or not IsValid(ply) then 
@@ -444,6 +447,7 @@ function SWEP:SecondaryAttack()
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg:SetDamageForce(dir * 500)
                 dmg:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(dmg)
@@ -513,6 +517,7 @@ function SWEP:SecondaryAttack()
                     dmg:SetAttacker(ply)
                     dmg:SetInflictor(self)
                     dmg:SetDamageType(DMG_GENERIC)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
                     dmg:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(dmg)
                 elseif ent.TakeDamage then
@@ -588,6 +593,7 @@ function SWEP:SecondaryAttack()
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
                 dmg:SetDamageType(DMG_SLASH)
+                if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
                 dmg:SetDamageForce(Vector(0, 0, 1000))
                 dmg:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(dmg)
@@ -645,6 +651,7 @@ function SWEP:SecondaryAttack()
                     d:SetAttacker(ply)
                     d:SetInflictor(self)
                     d:SetDamageType(DMG_GENERIC)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                     d:SetDamagePosition(ent:WorldSpaceCenter())
                     ent:TakeDamageInfo(d)
                 elseif ent.TakeDamage then
@@ -860,8 +867,12 @@ if SERVER then
         local wep = ply:GetActiveWeapon()
         if not IsValid(wep) or wep:GetClass() ~= "weapon_book_mawofthedamned" then
             if ply.FrostmourneSpeedBoostApplied then
-                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
-                ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", nil)
+                else
+                    ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
+                    ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                end
                 ply:SetJumpPower(ply.FrostmourneOriginalJump or ply:GetJumpPower())
                 ply.FrostmourneSpeedBoostApplied = false
             end
@@ -876,16 +887,25 @@ if SERVER then
                 ply.FrostmourneOriginalRun = ply:GetRunSpeed()
                 ply.FrostmourneOriginalJump = ply:GetJumpPower()
 
-                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk * 1.15)
-                ply:SetRunSpeed(ply.FrostmourneOriginalRun * 1.15)
+                if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    -- +15% becomes +7.5% in Dota mode.
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", 1.15)
+                else
+                    ply:SetWalkSpeed(ply.FrostmourneOriginalWalk * 1.15)
+                    ply:SetRunSpeed(ply.FrostmourneOriginalRun * 1.15)
+                end
                 ply:SetJumpPower(ply.FrostmourneOriginalJump * 1.15)
 
                 ply.FrostmourneSpeedBoostApplied = true
             end
         else
             if ply.FrostmourneSpeedBoostApplied then
-                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
-                ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                    EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", nil)
+                else
+                    ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
+                    ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+                end
                 ply:SetJumpPower(ply.FrostmourneOriginalJump or ply:GetJumpPower())
                 ply.FrostmourneSpeedBoostApplied = false
             end
@@ -894,11 +914,25 @@ if SERVER then
 
     hook.Add("PlayerSwitchWeapon", "FrostmourneSpeedResetOnSwitch", function(ply, oldWep, newWep)
         if ply.FrostmourneSpeedBoostApplied then
-            ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
-            ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+            if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
+                EQUIPMENT.SetExternalSpeedMultiplier(ply, "book_maw_unholy_presence", nil)
+            else
+                ply:SetWalkSpeed(ply.FrostmourneOriginalWalk or ply:GetWalkSpeed())
+                ply:SetRunSpeed(ply.FrostmourneOriginalRun or ply:GetRunSpeed())
+            end
             ply:SetJumpPower(ply.FrostmourneOriginalJump or ply:GetJumpPower())
             ply.FrostmourneSpeedBoostApplied = false
         end
+    end)
+end
+
+if SERVER then
+    hook.Add("PlayerSpawn", "FrostmourneSpeedResetOnSpawn", function(ply)
+        if not IsValid(ply) then return end
+        ply.FrostmourneSpeedBoostApplied = false
+        ply.FrostmourneOriginalWalk = nil
+        ply.FrostmourneOriginalRun = nil
+        ply.FrostmourneOriginalJump = nil
     end)
 end
 

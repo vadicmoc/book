@@ -5,6 +5,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Maw of the Cursed' Runeaxe"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 --SWEP.Category = "Library of the Banished"
 --SWEP.SubCategory = "Other"
 
@@ -471,6 +472,7 @@ function SWEP:SecondaryAttack()
             local interval = duration / steps
 
             self.ActiveLasso[target] = {ply = ply, endTime = CurTime() + duration}
+            self:StartDeathGripLightning(target, duration)
 
             timer.Create("FrostmourneLasso_" .. target:EntIndex(), interval, steps, function()
                 if not IsValid(target) or not IsValid(ply) then 

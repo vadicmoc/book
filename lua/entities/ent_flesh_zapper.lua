@@ -138,6 +138,7 @@ function ENT:ShockTarget(target)
         dmg:SetAttacker(self:GetOwner() or ent.RealOwner or self)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SHOCK)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
 
         target:TakeDamageInfo(dmg)
 
@@ -157,6 +158,7 @@ function ENT:ShockTarget(target)
     dmg:SetAttacker(self:GetOwner() or ent.RealOwner or self)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_SHOCK)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
 
     target:TakeDamageInfo(dmg)
 

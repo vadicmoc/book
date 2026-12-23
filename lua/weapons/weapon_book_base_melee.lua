@@ -30,6 +30,10 @@ SWEP.UseHands = true
 SWEP.Spawnable = false
 SWEP.AdminOnly = false
 
+-- Directional melee: small/no mouse movement becomes a point strike.
+SWEP.DirectionalSwingMinAngle = 10
+SWEP.DirectionalSwingPointRangeMultiplier = 1.15
+
 SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 
@@ -90,6 +94,10 @@ end
 
 function SWEP:Holster()
 
+    if self.CancelDirectionalSwing then
+        self:CancelDirectionalSwing()
+    end
+
 	if CLIENT and IsValid(self:GetOwner()) then
 		local vm = self:GetOwner():GetViewModel()
 		if IsValid(vm) then
@@ -100,7 +108,14 @@ self.Idle = 0
 self.IdleTimer = CurTime() + 1
 	return true
 end
+function SWEP:PlayCustomDrawSound()
+    if SERVER and self.CustomDrawSound then
+        self:EmitSound(self.CustomDrawSound, 75, 100)
+    end
+end
+
 function SWEP:Deploy()
+self:PlayCustomDrawSound()
 self:SetWeaponHoldType( self.HoldType )
 self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 self.Idle = 0
@@ -862,7 +877,7 @@ end
 --   damage    — число
 --   force     — сила отбрасывания (по умолчанию 400)
 --   dmgType   — тип урона (по умолчанию DMG_SLASH)
-function SWEP:ApplyMeleeHit(tr, damage, force, dmgType, bulletFx)
+function SWEP:ApplyMeleeHit(tr, damage, force, dmgType, bulletFx, damageCustom)
     if not tr or not tr.Hit then return end
 
     local ply = self:GetOwner()
@@ -887,6 +902,8 @@ function SWEP:ApplyMeleeHit(tr, damage, force, dmgType, bulletFx)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
         dmg:SetDamageType(dmgType or DMG_SLASH)
+        if damageCustom then dmg:SetDamageCustom(damageCustom) end
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
         dmg:SetDamagePosition(tr.HitPos)
         dmg:SetDamageForce(ply:GetAimVector() * (force or 400))
         ent:TakeDamageInfo(dmg)
@@ -936,7 +953,7 @@ end
 --   damage  — число
 --   force   — сила
 --   onHit   — необязательный коллбэк(ent, dir, damage) — вызывается для каждой цели
-function SWEP:ApplyConeHit(range, angle, damage, force, onHit, bulletFx)
+function SWEP:ApplyConeHit(range, angle, damage, force, onHit, bulletFx, playerForceScale)
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
@@ -1004,9 +1021,14 @@ function SWEP:ApplyConeHit(range, angle, damage, force, onHit, bulletFx)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             -- Бьём по центру, чтобы эффекты попадали в модель
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
-            dmg:SetDamageForce(hit.dir * (force or 800))
+            local appliedForce = force or 800
+            if ent:IsPlayer() and playerForceScale then
+                appliedForce = appliedForce * playerForceScale
+            end
+            dmg:SetDamageForce(hit.dir * appliedForce)
             ent:TakeDamageInfo(dmg)
         end
 
@@ -1061,7 +1083,7 @@ end
 --   Бьёт всех в прямоугольнике перед игроком.
 --   Отлично работает в упор и по постройкам.
 -- =========================================================
-function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx)
+function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx, damageCategory)
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
@@ -1103,7 +1125,16 @@ function SWEP:ApplyHullHit(range, width, damage, force, onHit, bulletFx)
         dmg:SetDamage(damage)
         dmg:SetAttacker(ply)
         dmg:SetInflictor(self)
-        dmg:SetDamageType(DMG_SLASH)
+        dmg:SetDamageType(damageCategory == "magical" and DMG_ENERGYBEAM or DMG_SLASH)
+        if damageCategory == "magical" then
+            if BOOK_DOTA and BOOK_DOTA.SetDamageType and BOOK_DOTA.DAMAGE_TYPES then
+                BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+            elseif LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+                LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+            end
+        elseif LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+            LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL)
+        end
         dmg:SetDamagePosition(tr.HitPos)
         dmg:SetDamageForce(ply:GetAimVector() * (force or 800))
         ent:TakeDamageInfo(dmg)
@@ -1211,4 +1242,451 @@ local function IsValidTarget(ent, self)
     end
 
     return false
+end
+
+-- =========================================================
+-- DIRECTIONAL MELEE SWING
+-- Удержание ЛКМ записывает траекторию взгляда; отпускание
+-- выполняет серию hull-trace по этой траектории.
+-- =========================================================
+if SERVER then
+    util.AddNetworkString("LOTB_DirectionalMeleeSwing")
+    util.AddNetworkString("LOTB_DeathGripLightning")
+end
+
+SWEP.DirectionalSwingSamples = 10
+SWEP.DirectionalSwingHull = 14
+SWEP.DirectionalSwingMinAngle = 2.5
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingRange = 75
+SWEP.DirectionalSwingDamage = 20
+SWEP.DirectionalSwingForce = 600
+SWEP.DirectionalSwingColor = Color(190, 160, 255, 230)
+SWEP.DirectionalSwingAnimationDelay = 0.3
+
+function SWEP:StartDirectionalSwing()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return false end
+
+    -- Клиент запускает только анимацию ввода; траекторию и состояние
+    -- удержания отслеживает сервер, чтобы не оставлять локальный lock.
+    if not SERVER then return true end
+    if self.DirectionalSwingActive then return false end
+
+    self.DirectionalSwingActive = true
+    self.DirectionalSwingStartAngle = ply:EyeAngles()
+    self.DirectionalSwingLastAngle = ply:EyeAngles()
+    self.DirectionalSwingStartTime = CurTime()
+
+    self:SetNWBool("LOTB_DirectionalSwingActive", true)
+    self:SetNWFloat("LOTB_DirectionalSwingStartTime", self.DirectionalSwingStartTime)
+    self:SetNWFloat("LOTB_DirectionalSwingDuration", self.DirectionalSwingMaxHoldTime or 0.8)
+
+    -- На время подготовки удара переключаемся на melee.
+    -- Исходный HoldType берём из настроек конкретного оружия.
+    self.DirectionalSwingDefaultHoldType = self.HoldType or "melee2"
+    self:SetHoldType("melee")
+
+    return true
+end
+
+function SWEP:CancelDirectionalSwing()
+    if SERVER and self.DirectionalSwingDefaultHoldType then
+        self:SetHoldType(self.DirectionalSwingDefaultHoldType)
+    end
+
+    if SERVER then
+        self:SetNWBool("LOTB_DirectionalSwingActive", false)
+    end
+
+    self.DirectionalSwingDefaultHoldType = nil
+    self.DirectionalSwingActive = nil
+    self.DirectionalSwingStartAngle = nil
+    self.DirectionalSwingLastAngle = nil
+    self.DirectionalSwingStartTime = nil
+    self.DirectionalSwingAnimationPlayed = nil
+end
+
+function SWEP:UpdateDirectionalSwing()
+    if not SERVER or not self.DirectionalSwingActive then return end
+
+    local ply = self:GetOwner()
+    if not IsValid(ply) or ply:GetActiveWeapon() ~= self then
+        self:CancelDirectionalSwing()
+        return
+    end
+
+    local currentAngle = ply:EyeAngles()
+    self.DirectionalSwingLastAngle = currentAngle
+
+    local elapsed = CurTime() - (self.DirectionalSwingStartTime or CurTime())
+    local isHolding = ply:KeyDown(IN_ATTACK)
+    local maxHoldTime = self.DirectionalSwingMaxHoldTime or 0.8
+    local animationDelay = self.DirectionalSwingAnimationDelay or 0.3
+
+    -- Анимация запускается через 0.2 секунды удержания.
+    -- Если игрок отпустил ЛКМ раньше, запускаем её непосредственно перед ударом.
+    if not self.DirectionalSwingAnimationPlayed
+        and (elapsed >= animationDelay or not isHolding) then
+        self.DirectionalSwingAnimationPlayed = true
+        if self.OnDirectionalSwingAnimation then
+            self:OnDirectionalSwingAnimation()
+        end
+    end
+
+    -- Удар выполняется при отпускании ЛКМ либо автоматически по истечении 0.8 сек.
+    if isHolding and elapsed < maxHoldTime then return end
+
+    local startAngle = self.DirectionalSwingStartAngle or currentAngle
+    self:CancelDirectionalSwing()
+
+    self:PerformDirectionalMelee(startAngle, currentAngle)
+    self:SetNextPrimaryFire(CurTime() + (self.DirectionalSwingCooldown or self.LMB_Cooldown or self.Primary.Delay or 0.8))
+end
+
+function SWEP:PerformDirectionalMelee(startAngle, endAngle)
+    if not SERVER then return end
+
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
+
+    local yawDelta = math.AngleDifference(endAngle.y, startAngle.y)
+    local pitchDelta = math.AngleDifference(endAngle.p, startAngle.p)
+    local totalAngle = math.sqrt(yawDelta * yawDelta + pitchDelta * pitchDelta)
+    local maxAngle = self.DirectionalSwingMaxAngle or 115
+
+    if totalAngle > maxAngle then
+        local scale = maxAngle / totalAngle
+        yawDelta = yawDelta * scale
+        pitchDelta = pitchDelta * scale
+        endAngle = Angle(
+            startAngle.p + pitchDelta,
+            startAngle.y + yawDelta,
+            endAngle.r
+        )
+        totalAngle = maxAngle
+    end
+
+    local origin = ply:GetShootPos()
+    local range = self.DirectionalSwingLength or self.DirectionalSwingRange or self.LMB_Range or 75
+    local samples = math.max(2, self.DirectionalSwingSamples or 10)
+    local hull = self.DirectionalSwingWidth or self.DirectionalSwingHull or 14
+    local hitEntities = {}
+    local baseDamage = self.DirectionalSwingDamage or self.LMB_Damage or 20
+    local minSwingAngle = self.DirectionalSwingMinAngle or 10
+    local isPointStrike = totalAngle < minSwingAngle
+
+    local function ApplyDirectionalHit(tr)
+        if not tr.Hit or not self:IsDamageableEntity(tr.Entity) then return end
+
+        hitEntities[tr.Entity] = true
+        local damage = baseDamage
+        if self.GetBonusDamage then
+            damage = damage + (self:GetBonusDamage() or 0)
+        end
+
+        local hitData
+        if self.GetDirectionalSwingDamage then
+            local modifiedDamage
+            modifiedDamage, hitData = self:GetDirectionalSwingDamage(tr, damage)
+            damage = modifiedDamage or damage
+        end
+
+        self:ApplyMeleeHit(
+            tr,
+            damage,
+            self.DirectionalSwingForce or 600,
+            DMG_SLASH,
+            self.DirectionalSwingBulletFx or false,
+            self.DirectionalSwingDamageCustom
+        )
+
+        if self.OnDirectionalSwingHit then
+            self:OnDirectionalSwingHit(tr, damage, hitData)
+        end
+
+        if IsValid(tr.Entity) then
+            tr.Entity:EmitSound("weapons/knife/knife_hit1.wav", 85, 75)
+        end
+    end
+
+    ply:LagCompensation(true)
+
+    if isPointStrike then
+        -- A click or a very small mouse movement becomes a precise thrust.
+        -- It has no swept-plane tracer and gets a 15% longer trace.
+        local pointAngle = Angle(endAngle.p, endAngle.y, 0)
+        local pointRange = range * (self.DirectionalSwingPointRangeMultiplier or 1.15) + 10
+        local forward = pointAngle:Forward()
+
+        local tr = util.TraceHull({
+            start = origin,
+            endpos = origin + forward * pointRange,
+            filter = ply,
+            mins = Vector(-hull, -hull, -hull),
+            maxs = Vector(hull, hull, hull),
+            mask = MASK_SHOT_HULL
+        })
+
+        ApplyDirectionalHit(tr)
+    else
+        -- A real mouse sweep traces a curved cutting plane and creates the air-swing visual.
+        for i = 0, samples do
+            local fraction = i / samples
+            local sampleAngle = Angle(
+                startAngle.p + math.AngleDifference(endAngle.p, startAngle.p) * fraction,
+                startAngle.y + math.AngleDifference(endAngle.y, startAngle.y) * fraction,
+                0
+            )
+            local forward = sampleAngle:Forward()
+
+            local tr = util.TraceHull({
+                start = origin,
+                endpos = origin + forward * range,
+                filter = function(ent)
+                    return ent ~= ply and not hitEntities[ent]
+                end,
+                mins = Vector(-hull, -hull, -hull),
+                maxs = Vector(hull, hull, hull),
+                mask = MASK_SHOT_HULL
+            })
+
+            ApplyDirectionalHit(tr)
+        end
+    end
+
+    ply:LagCompensation(false)
+
+    -- Only a real mouse sweep broadcasts the air-swing tracer.
+    self.DirectionalSwingWasPointStrike = isPointStrike
+    if not isPointStrike then
+        net.Start("LOTB_DirectionalMeleeSwing")
+            net.WriteVector(origin)
+            net.WriteAngle(startAngle)
+            net.WriteAngle(endAngle)
+            net.WriteFloat(range)
+            net.WriteColor(self.DirectionalSwingColor or Color(190, 160, 255, 230))
+            net.WriteFloat(self.DirectionalSwingVisualWidth or self.DirectionalSwingWidth or 8)
+        net.Broadcast()
+    end
+
+    self.Idle = 0
+    if IsValid(ply:GetViewModel()) then
+        self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
+    end
+
+    if self.OnDirectionalSwingComplete then
+        self:OnDirectionalSwingComplete(startAngle, endAngle)
+    end
+
+    self.DirectionalSwingWasPointStrike = nil
+end
+if CLIENT then
+    local directionalSlashes = {}
+    local directionalSlashMaterial = Material("trails/laser")
+
+    net.Receive("LOTB_DirectionalMeleeSwing", function()
+        directionalSlashes[#directionalSlashes + 1] = {
+            origin = net.ReadVector(),
+            startAngle = net.ReadAngle(),
+            endAngle = net.ReadAngle(),
+            range = net.ReadFloat(),
+            color = net.ReadColor(),
+            width = net.ReadFloat(),
+            startTime = CurTime(),
+            duration = 0.34
+        }
+    end)
+
+    hook.Add("PostDrawTranslucentRenderables", "LOTB_DirectionalMeleeSwing_Render", function()
+        if #directionalSlashes == 0 then return end
+
+        render.SetMaterial(directionalSlashMaterial)
+
+        for index = #directionalSlashes, 1, -1 do
+            local slash = directionalSlashes[index]
+            local progress = (CurTime() - slash.startTime) / slash.duration
+
+            if progress >= 1 then
+                table.remove(directionalSlashes, index)
+                continue
+            end
+
+            -- Keep the complete sweep visible long enough to read its starting section.
+            local fadeProgress = math.Clamp(progress / 0.65, 0, 1)
+            local alpha = math.floor((1 - fadeProgress) * slash.color.a)
+            local previous
+            local steps = 36
+            local beamWidth = (slash.width or 8) * 1.25
+
+            for step = 0, steps do
+                local fraction = step / steps
+                local ang = Angle(
+                    slash.startAngle.p + math.AngleDifference(slash.endAngle.p, slash.startAngle.p) * fraction,
+                    slash.startAngle.y + math.AngleDifference(slash.endAngle.y, slash.startAngle.y) * fraction,
+                    0
+                )
+                local pos = slash.origin + ang:Forward() * slash.range
+
+                -- Небольшой изгиб и затухание превращают линию в воздушный серп.
+                pos = pos + Vector(0, 0, math.sin(fraction * math.pi) * 5)
+
+                if previous then
+                    local col = Color(slash.color.r, slash.color.g, slash.color.b, alpha)
+                    render.DrawBeam(previous, pos, beamWidth, 0, 1, col)
+                    render.DrawBeam(
+                        previous + Vector(0, 0, 2),
+                        pos + Vector(0, 0, 2),
+                        math.max(0.5, beamWidth * 0.31),
+                        0, 1,
+                        Color(235, 220, 255, math.floor(alpha * 0.75))
+                    )
+                end
+
+                previous = pos
+            end
+        end
+    end)
+end
+
+
+-- =========================================================
+-- DEATH GRIP LIGHTNING
+-- Cosmetic purple tendrils connecting the pulled target to
+-- the weapon owner for the duration of the pull.
+-- =========================================================
+function SWEP:StartDeathGripLightning(target, duration)
+    if not SERVER or not IsValid(target) then return end
+
+    local owner = self:GetOwner()
+    if not IsValid(owner) then return end
+
+    net.Start("LOTB_DeathGripLightning")
+        net.WriteEntity(target)
+        net.WriteEntity(owner)
+        net.WriteFloat(duration or 0.5)
+    net.Broadcast()
+end
+
+if CLIENT then
+    local deathGripLightning = {}
+    local deathGripLightningMaterial = Material("trails/laser")
+
+    net.Receive("LOTB_DeathGripLightning", function()
+        local target = net.ReadEntity()
+        local owner = net.ReadEntity()
+        local duration = math.Clamp(net.ReadFloat(), 0.1, 2)
+
+        if not IsValid(target) or not IsValid(owner) then return end
+
+        deathGripLightning[#deathGripLightning + 1] = {
+            target = target,
+            owner = owner,
+            startTime = CurTime(),
+            endTime = CurTime() + duration
+        }
+    end)
+
+    hook.Add("PostDrawTranslucentRenderables", "LOTB_DeathGripLightning_Render", function()
+        if #deathGripLightning == 0 then return end
+
+        render.SetMaterial(deathGripLightningMaterial)
+
+        for index = #deathGripLightning, 1, -1 do
+            local arc = deathGripLightning[index]
+            if CurTime() >= arc.endTime
+                or not IsValid(arc.target)
+                or not IsValid(arc.owner) then
+                table.remove(deathGripLightning, index)
+                continue
+            end
+
+            local startPos = arc.target:WorldSpaceCenter()
+            local endPos = arc.owner:WorldSpaceCenter() + Vector(0, 0, 42)
+            local remaining = math.Clamp((arc.endTime - CurTime()) / math.max(arc.endTime - arc.startTime, 0.01), 0, 1)
+            local distance = startPos:Distance(endPos)
+            local direction = (endPos - startPos):GetNormalized()
+            local reference = math.abs(direction.z) > 0.9 and Vector(1, 0, 0) or Vector(0, 0, 1)
+            local right = direction:Cross(reference):GetNormalized()
+            local up = direction:Cross(right):GetNormalized()
+
+            -- Several independent, jagged strands flicker between the victim and caster.
+            for strand = 1, 5 do
+                local previous = startPos + VectorRand() * 3
+                local strandWidth = math.Rand(2.2, 4.2)
+                local flicker = math.Rand(0.65, 1)
+                local alpha = math.floor(235 * remaining * flicker)
+
+                for segment = 1, 7 do
+                    local fraction = segment / 7
+                    local basePos = LerpVector(fraction, startPos, endPos)
+                    local envelope = math.sin(fraction * math.pi)
+                    local sideOffset = math.Rand(-20, 20) * envelope
+                    local upOffset = math.Rand(-17, 17) * envelope
+                    local jitter = (right * sideOffset + up * upOffset) * (distance > 250 and 1 or 0.65)
+
+                    local nextPos = basePos + jitter
+                    if segment == 7 then
+                        nextPos = endPos + VectorRand() * 2
+                    end
+
+                    render.DrawBeam(
+                        previous,
+                        nextPos,
+                        strandWidth,
+                        0,
+                        1,
+                        Color(155, 45, 255, alpha)
+                    )
+                    render.DrawBeam(
+                        previous,
+                        nextPos,
+                        math.max(0.8, strandWidth * 0.28),
+                        0,
+                        1,
+                        Color(225, 190, 255, math.floor(alpha * 0.9))
+                    )
+
+                    previous = nextPos
+                end
+            end
+        end
+    end)
+end
+
+
+if CLIENT then
+    local swingIconColor = Color(205, 175, 255, 235)
+    local swingBarColor = Color(180, 125, 255, 235)
+    local swingBackgroundColor = Color(15, 12, 22, 190)
+
+    hook.Add("HUDPaint", "LOTB_DirectionalMeleeSwingIndicator", function()
+        local ply = LocalPlayer()
+        if not IsValid(ply) or not ply:Alive() then return end
+
+        local wep = ply:GetActiveWeapon()
+        if not IsValid(wep) or not wep:GetNWBool("LOTB_DirectionalSwingActive", false) then return end
+
+        local startTime = wep:GetNWFloat("LOTB_DirectionalSwingStartTime", 0)
+        local duration = math.max(wep:GetNWFloat("LOTB_DirectionalSwingDuration", 0.8), 0.01)
+        local remaining = math.Clamp(1 - (CurTime() - startTime) / duration, 0, 1)
+        if remaining <= 0 then return end
+
+        local x = ScrW() * 0.5 + 28
+        local y = ScrH() * 0.5 + 22
+        local barWidth = 42
+
+        -- Компактная иконка двух скрещённых клинков.
+        surface.SetDrawColor(swingIconColor)
+        surface.DrawLine(x + 5, y + 1, x + 13, y + 12)
+        surface.DrawLine(x + 13, y + 1, x + 5, y + 12)
+        surface.DrawLine(x + 3, y + 1, x + 7, y + 1)
+        surface.DrawLine(x + 11, y + 1, x + 15, y + 1)
+        surface.DrawLine(x + 7, y + 9, x + 11, y + 9)
+
+        local barX = x + 19
+        local barY = y + 5
+        draw.RoundedBox(2, barX, barY, barWidth, 5, swingBackgroundColor)
+        draw.RoundedBox(2, barX, barY, barWidth * remaining, 5, swingBarColor)
+    end)
 end

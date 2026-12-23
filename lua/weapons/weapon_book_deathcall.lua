@@ -87,6 +87,21 @@ local function CreateSkullAbove(target)
 end
 
 
+local function ApplyDeathCallBacklash(ply, amount, attacker, inflictor)
+    if not IsValid(ply) or not amount or amount <= 0 then return end
+
+    local dmg = DamageInfo()
+    dmg:SetDamage(amount)
+    dmg:SetAttacker(IsValid(attacker) and attacker or game.GetWorld())
+    dmg:SetInflictor(IsValid(inflictor) and inflictor or game.GetWorld())
+    dmg:SetDamageType(DMG_GENERIC)
+    if LOTB_SetDamageType then
+        LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+    end
+
+    ply:TakeDamageInfo(dmg)
+end
+
 local function ApplyMark(ply, target)
     if not IsValid(ply) or not IsValid(target) then return end
     if target.Marked then
@@ -112,7 +127,7 @@ local function ApplyMark(ply, target)
         if not IsValid(target) then return end
 
         if not target.MarkedDamageGiven and IsValid(ply) then
-            ply:TakeDamage(target.MarkedDamageTaken * REFLECT_DAMAGE)
+            ApplyDeathCallBacklash(ply, target.MarkedDamageTaken * REFLECT_DAMAGE, target, target)
             target.MarkedDamageGiven = true
         end
 
@@ -133,7 +148,7 @@ local function ApplyMark(ply, target)
     if not IsValid(ply) then return end
     if not target.MarkedDamageTaken or target.MarkedDamageGiven then return end
 
-    ply:TakeDamage(target.MarkedDamageTaken * REFLECT_DAMAGE, target, target)
+    ApplyDeathCallBacklash(ply, target.MarkedDamageTaken * REFLECT_DAMAGE, target, target)
     target.MarkedDamageGiven = true
 	RemoveBookEffect(ply, "deathcall")
     if IsValid(target.MarkSkull) then
@@ -146,7 +161,7 @@ hook.Add("OnNPCKilled", "MarkedDoomNPCDeath_"..target:EntIndex(), function(npc, 
     if not IsValid(ply) then return end
     if not target.MarkedDamageTaken or target.MarkedDamageGiven then return end
 
-    ply:TakeDamage(target.MarkedDamageTaken * REFLECT_DAMAGE)
+    ApplyDeathCallBacklash(ply, target.MarkedDamageTaken * REFLECT_DAMAGE, target, target)
     target.MarkedDamageGiven = true
 	RemoveBookEffect(ply, "deathcall")
 	

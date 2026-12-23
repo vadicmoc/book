@@ -1,8 +1,15 @@
 if SERVER then
     AddCSLuaFile()
 end
+function SWEP:SetupDataTables()
+    self:NetworkVar("Int", 0, "FoodCharges")
+end
+
 function SWEP:Initialize()
-	
+    if SERVER and self:GetFoodCharges() <= 0 then
+        self:SetFoodCharges(1)
+    end
+
 self.Idle = 0
 self.IdleTimer = CurTime() + 1
 	-- other initialize code goes here
@@ -680,7 +687,7 @@ SWEP.Base = "weapon_base"
 
 SWEP.Spawnable = false
 SWEP.UseHands = true
-SWEP.DrawAmmo = false
+SWEP.DrawAmmo = true
 SWEP.DrawCrosshair = false
 SWEP.AdminOnly = false
 SWEP.Author 				= "Library of the Banished" 
@@ -730,7 +737,8 @@ SWEP.AdminOnly = false
 
 SWEP.Primary.Ammo = "none"
 SWEP.Secondary.Ammo = "none"
-SWEP.DrawAmmo = false
+-- Show the custom food charge counter returned by CustomAmmoDisplay.
+SWEP.DrawAmmo = true
 SWEP.Weight = 1
 SWEP.AutoSwitchTo = false
 SWEP.AutoSwitchFrom = false
@@ -747,9 +755,22 @@ SWEP.Food_Mana = 0
 SWEP.Eating = false
 SWEP.EatStartTime = 0
 SWEP.NextEatSound = 0
+function SWEP:CustomAmmoDisplay()
+    return {
+        Draw = true,
+        PrimaryClip = self:GetFoodCharges(),
+        PrimaryAmmo = -1,
+        SecondaryClip = -1,
+        SecondaryAmmo = -1
+    }
+end
+
 function SWEP:PrimaryAttack()
     local ply = self:GetOwner()
     if not IsValid(ply) or self.Eating then return end
+    if SERVER and self:GetFoodCharges() <= 0 then
+        self:SetFoodCharges(1)
+    end
 
     self.Eating = true
     self.EatStartTime = CurTime()
@@ -867,20 +888,26 @@ function SWEP:Think()
             self.Eating = false
 
             if SERVER then
+                local binge = ply:HasWeapon("weapon_book_binge")
+                local charges = math.max(self:GetFoodCharges() - 1, 0)
 
-    local binge = ply:HasWeapon("weapon_book_binge")
+                if charges > 0 then
+                    self:SetFoodCharges(charges)
+                    self.Eating = false
+                    self.EatStartTime = 0
+                    self:SetNextPrimaryFire(CurTime() + 0.25)
+                else
+                    ply:StripWeapon(self:GetClass())
+                end
 
-    ply:StripWeapon(self:GetClass())
-
-    if binge then
-       timer.Simple(0, function()
-            if IsValid(ply) and ply:HasWeapon("weapon_book_binge") then
-                ply:SelectWeapon("weapon_book_binge")
+                if binge then
+                    timer.Simple(0, function()
+                        if IsValid(ply) and ply:HasWeapon("weapon_book_binge") then
+                            ply:SelectWeapon("weapon_book_binge")
+                        end
+                    end)
+                end
             end
-      end)
-    end
-
-end
 
         end
 

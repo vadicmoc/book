@@ -5,6 +5,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Bloodthirst' Sanguine Sword"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Artifacts"
 
@@ -31,7 +32,6 @@ end
 SWEP.HoldType = "melee2"
 SWEP.ViewModelFOV = 72.975609756098
 SWEP.ViewModelFOV_Default = 72.975609756098
-SWEP.ViewModelFOV_Charged = 92
 SWEP.ViewModelFlip = false
 SWEP.ViewModel = "models/weapons/cstrike/c_knife_t.mdl"
 SWEP.WorldModel = "models/weapons/w_knife_t.mdl"
@@ -131,24 +131,20 @@ SWEP.ComboHitCooldown = 0.24
 SWEP.ComboFinishCooldown = 0.72
 SWEP.ComboResetTime = 0.72
 
--- Заряженный удар
-SWEP.ChargeStartTime = 0.33
-SWEP.ChargeMaxTime = 1.2
-
-SWEP.ChargeMinDamage = 28
-SWEP.ChargeMaxDamage = 56
-
-SWEP.ChargeMinRange = 90
-SWEP.ChargeMaxRange = 180
-
 SWEP.LMB_Cooldown = 0.25
+
+-- Удержание ЛКМ дольше этого времени переключает атаку на направленный взмах.
+SWEP.DirectionalSwingInputDelay = 0.18
+SWEP.DirectionalSwingMinAngle = 0 -- любое удержание считается взмахом, даже без движения мыши
+SWEP.DirectionalSwingDamageMultiplier = 1.15
+SWEP.DirectionalSwingColor = Color(185, 0, 25, 245) -- кроваво-красный
 
 
 SWEP.Primary.Ammo = "none"
 SWEP.Secondary.Ammo = "none"
 
 SWEP.Purpose      = "Forged from the flesh and bones of Thralls — servants of the vampires — this cursed blade hungers for blood. With every strike, it absorbs the blood of its victims, feeding its wielder's thirst for slaughter."
-SWEP.Instructions = "Fast LMB - Combo Slash (3 hits); Hold LMB - Charge horizontal slash; Release LMB - Horizontal Slash; RMB - Bloodbath Rampage (requires 33 Leech); Reload - Switch Hysteria (requires 15 Leech); Passive - Generate Leech Stacks; Hysteria drains your health at the cost of increased combat stats."
+SWEP.Instructions = "Tap LMB - Combo Slash (3 hits); Hold LMB - Directional Swing (15% bonus damage and range); RMB - Bloodbath Rampage (requires 33 Leech); Reload - Switch Hysteria (requires 15 Leech); Passive - Generate Leech Stacks; Hysteria drains your health at the cost of increased combat stats."
 
 -- =========================================================
 -- INITIALIZATION
@@ -164,11 +160,9 @@ function SWEP:Initialize()
     self.ComboHits = 0
     self.ComboLastAttack = 0
 
-    self.ChargeStart = nil
-    self.Charging = false
-    self.ChargeReleased = false
-	self.ClientChargeStart = nil
-	self.AutoChargeNext = false
+    self.BloodthirstPendingAttack = nil
+    self.BloodthirstAttackStart = nil
+    self.DirectionalSwingActive = nil
     self:SetHoldType(self.HoldType)
 	self.Idle = 0
 self.IdleTimer = CurTime() + 1
@@ -223,6 +217,44 @@ end
 
 
 -- =========================================================
+-- BLOODTHIRST DIRECTIONAL SWING
+-- =========================================================
+
+function SWEP:GetDirectionalSwingDamage(tr, damage)
+    local ent = tr.Entity
+    local healthBefore = IsValid(ent) and ent.Health and ent:Health() or 0
+    return damage * (self.DirectionalSwingDamageMultiplier or 1.15), {
+        healthBefore = healthBefore
+    }
+end
+
+function SWEP:OnDirectionalSwingHit(tr, damage, hitData)
+    if not SERVER then return end
+
+    local ent = tr.Entity
+    local ply = self:GetOwner()
+    if not IsValid(ent) or not IsValid(ply) then return end
+    if not BloodthirstCanGenerateLeech(ent) then return end
+
+    local healthBefore = hitData and hitData.healthBefore or 0
+    local healthAfter = ent.Health and ent:Health() or healthBefore
+    local actualDamage = math.max(healthBefore - healthAfter, 0)
+
+    if actualDamage > 0 and AddBloodLeechFromDamage then
+        AddBloodLeechFromDamage(ply, actualDamage)
+    end
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
+
+    ply:SetAnimation(PLAYER_ATTACK1)
+    self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+    ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 90, 65)
+end
+
+-- =========================================================
 -- NORMAL SLASH
 -- =========================================================
 
@@ -274,6 +306,7 @@ function SWEP:DoSimpleSlash(damageMultiplier)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
             dmg:SetDamageForce(forward * 600)
             dmg:SetDamagePosition(tr.HitPos)
             ent:TakeDamageInfo(dmg)
@@ -334,171 +367,22 @@ function SWEP:DoSimpleSlash(damageMultiplier)
 end
 
 -- =========================================================
--- CHARGED HORIZONTAL SLASH
--- =========================================================
-
-function SWEP:DoChargedSlash(chargeTime)
-    local ply = self:GetOwner()
-    if not IsValid(ply) then return false end
-
-    chargeTime = math.Clamp(chargeTime, self.ChargeStartTime, self.ChargeMaxTime)
-
-    local chargeFrac = math.Clamp(
-        (chargeTime - self.ChargeStartTime) / (self.ChargeMaxTime - self.ChargeStartTime),
-        0, 1
-    )
-    local power = chargeFrac ^ 0.8
-
-    local damage = Lerp(power, self.ChargeMinDamage, self.ChargeMaxDamage)
-    local range  = Lerp(power, self.ChargeMinRange,  self.ChargeMaxRange)
-
-    local aim = ply:GetAimVector()
-    local horizontalForward = Vector(aim.x, aim.y, 0)
-
-    if horizontalForward:LengthSqr() <= 0.001 then
-        horizontalForward = ply:GetForward()
-        horizontalForward.z = 0
-    end
-    horizontalForward:Normalize()
-
-    local side = Vector(-horizontalForward.y, horizontalForward.x, 0)
-
-    local startPos = ply:GetShootPos()
-    local hitEnts = {}
-    local didHit = false
-    local totalActualDamage = 0
-
-    local arcSteps = 9
-
-    for i = 1, arcSteps do
-        local frac = (i - 1) / (arcSteps - 1)
-        local angle = Lerp(frac, -55, 55)
-        local rad = math.rad(angle)
-
-        local direction = horizontalForward * math.cos(rad) + side * math.sin(rad)
-
-        local tr = util.TraceHull({
-            start  = startPos,
-            endpos = startPos + direction * range,
-            filter = function(ent)
-                return ent ~= ply and not hitEnts[ent]
-            end,
-            mins = Vector(-10, -10, -10),
-            maxs = Vector(10, 10, 10),
-            mask = MASK_SHOT_HULL,
-        })
-
-        local ent = tr.Entity
-        if not self:IsDamageableEntity(ent) then continue end
-
-        hitEnts[ent] = true
-        didHit = true
-
-        local hpBefore = ent.Health and ent:Health() or 0
-
-        if SERVER then
-            local dmg = DamageInfo()
-            dmg:SetDamage(damage)
-            dmg:SetAttacker(ply)
-            dmg:SetInflictor(self)
-            dmg:SetDamageType(DMG_SLASH)
-            dmg:SetDamagePosition(ent:WorldSpaceCenter())
-            dmg:SetDamageForce(direction * 900)
-            ent:TakeDamageInfo(dmg)
-        end
-
-        local hpAfter = (IsValid(ent) and ent.Health) and ent:Health() or 0
-        local actualDamage = math.max(hpBefore - hpAfter, 0)
-        if BloodthirstCanGenerateLeech(ent) then
-            totalActualDamage = totalActualDamage + actualDamage
-        end
-
-        if ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() then
-            for c = 1, 6 do
-                timer.Simple(c * 0.025, function()
-                    if not IsValid(ent) then return end
-                    local eff = EffectData()
-                    eff:SetOrigin(ent:WorldSpaceCenter() + VectorRand() * 25)
-                    eff:SetNormal(VectorRand():GetNormalized())
-                    eff:SetScale(16 + power * 10)
-                    util.Effect("BloodImpact", eff, true, true)
-                end)
-            end
-
-            if ent:IsPlayer() then
-                ent:ViewPunch(Angle(
-                    math.Rand(-20, 20),
-                    math.Rand(-20, 20),
-                    math.Rand(-20, 20)
-                ))
-            end
-        else
-            local eff = EffectData()
-            eff:SetOrigin(ent:WorldSpaceCenter())
-            eff:SetScale(1)
-            util.Effect("cball_explode", eff, true, true)
-        end
-		 self:DoHitFx(ent, damage, nil, DMG_BULLET) 
-        ent:EmitSound("weapons/knife/knife_hit1.wav", 90, 55)
-    end
-
-    -- Blood Leech от фактического урона
-    if SERVER and totalActualDamage > 0 and AddBloodLeechFromDamage then
-        AddBloodLeechFromDamage(ply, totalActualDamage)
-    end
-
-    -- Эффект разреза
-    local eff = EffectData()
-    eff:SetOrigin(startPos + horizontalForward * math.min(range * 0.65, 180))
-    eff:SetNormal(horizontalForward)
-    eff:SetScale(1 + power)
-    util.Effect("BloodImpact", eff, true, true)
-
-    ply:EmitSound(
-        "weapons/knife/knife_slash1.wav", 95,
-        math.Clamp(120 - power * 30, 75, 120)
-    )
-
-    self.Idle = 0
-    if IsValid(ply:GetViewModel()) then
-        self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
-    end
-
-    return didHit
-end
-
--- =========================================================
 -- START ATTACK
 -- =========================================================
 
 function SWEP:PrimaryAttack()
-
     if not IsFirstTimePredicted() then return end
 
     local ply = self:GetOwner()
+    if not IsValid(ply) or ply.GhostActive then return end
+    if CurTime() < self:GetNextPrimaryFire() then return end
 
-    if not IsValid(ply) then return end
-    if ply.GhostActive then return end
-
-
-    -- Не позволяем начать новую атаку
-    -- пока предыдущая полностью не закончилась.
-    if CurTime() < self:GetNextPrimaryFire() then
-        return
-    end
-
-
-    -- Начинаем отслеживать удержание ЛКМ.
-    self.Charging = true
-    self.ChargeStart = CurTime()
-    self.ChargeReleased = false
-
-    -- Очень маленький initial cooldown.
-    -- Реальная атака будет выпущена в Think.
-    self:SetNextPrimaryFire(
-        CurTime() + 0.05
-    )
-
+    -- Короткое нажатие станет комбо-ударом.
+    -- Если ЛКМ удерживается дольше порога, запускаем направленный взмах.
+    self.BloodthirstPendingAttack = true
+    self.BloodthirstAttackStart = CurTime()
+    self.BloodthirstSwingStartAngle = ply:EyeAngles()
+    self:SetNextPrimaryFire(CurTime() + 0.05)
 end
 
 
@@ -507,219 +391,48 @@ end
 -- =========================================================
 
 function SWEP:Think()
-
-    if not IsValid(self:GetOwner()) then
-        return
-    end
-
     local ply = self:GetOwner()
-	
-    -- =====================================================
-    -- ЗАРЯД
-    -- =====================================================
+    if not IsValid(ply) then return end
 
-    if self.Charging then
-
-    local heldTime =
-        CurTime() -
-        self.ChargeStart
-
-
-
-
-        -- =================================================
-        -- АВТОМАТИЧЕСКИЙ ВЫПУСК НА 2 СЕКУНДЕ
-        -- =================================================
-		 if heldTime >= 0.56 then
-self:SetHoldType("magic")
-end
-        if heldTime >= self.ChargeMaxTime then
-
-    self:SetHoldType("melee2")
-
-    -- Сбрасываем FOV
-    self.ViewModelFOV = self.ViewModelFOV_Default
-
-    self.Charging = false
-    self.ChargeReleased = true
-	if CLIENT then
-    self.ClientChargeStart = nil
-end
-    -- Разрешаем после КД начать новый заряд,
-    -- если ЛКМ всё ещё удерживается.
-    self.AutoChargeNext = true
-
-    if SERVER then
-
-        self:PerformPrimaryAttack(
-            self.ChargeMaxTime
-        )
-
-    end
-
-    -- КД самого заряженного удара
-    self:SetNextPrimaryFire(
-        CurTime() +
-        self.ComboFinishCooldown
-    )
-
-    return
-
-end
-
-
-        -- =================================================
-        -- ОТПУСКАНИЕ ЛКМ
-        -- =================================================
+    -- Короткое нажатие = комбо. Удержание дольше порога = направленный взмах.
+    if self.BloodthirstPendingAttack then
+        local heldTime = CurTime() - (self.BloodthirstAttackStart or CurTime())
 
         if not ply:KeyDown(IN_ATTACK) then
-			self:SetHoldType("melee2")
-		 self.ViewModelFOV = self.ViewModelFOV_Default
-            self.Charging = false
-            self.ChargeReleased = true
-			self.Owner:SetAnimation(PLAYER_ATTACK1)
+            self.BloodthirstPendingAttack = nil
+            self.BloodthirstAttackStart = nil
             if SERVER then
-
-                self:PerformPrimaryAttack(
-                    heldTime
-                )
-
+                self:PerformPrimaryAttack()
             end
-
-            return
-
+        elseif heldTime >= (self.DirectionalSwingInputDelay or 0.18) then
+            self.BloodthirstPendingAttack = nil
+            self.BloodthirstAttackStart = nil
+            self:ResetCombo()
+            self.DirectionalSwingLength = (self.LMB_Range or 90) * 1.15
+            self:StartDirectionalSwing()
         end
-
     end
 
--- =========================================================
--- АВТОМАТИЧЕСКИЙ НОВЫЙ ЗАРЯД ПОСЛЕ ЗАРЯЖЕННОГО УДАРА
--- =========================================================
-
-if self.AutoChargeNext
-and not self.Charging
-and CurTime() >= self:GetNextPrimaryFire() then
-
-    -- Если игрок всё ещё держит ЛКМ —
-    -- начинаем новый цикл зарядки.
-    if ply:KeyDown(IN_ATTACK) then
-
-        self.AutoChargeNext = false
-
-        self.Charging = true
-        self.ChargeStart = CurTime()
-        self.ChargeReleased = false
-
-        -- Небольшой prediction-кд
-        self:SetNextPrimaryFire(
-            CurTime() + 0.05
-        )
-
-    else
-
-        -- ЛКМ отпустили во время КД.
-        -- Больше автоматически ничего не запускаем.
-        self.AutoChargeNext = false
-
+    -- Базовый класс завершает взмах после отпускания ЛКМ.
+    if self.DirectionalSwingActive then
+        self:UpdateDirectionalSwing()
     end
-
-end
-    -- =====================================================
-    -- СБРОС КОМБО ПО ТАЙМАУТУ
-    -- =====================================================
 
     if self.ComboStep > 0
-    and not self.Charging
-    and CurTime() - self.ComboLastAttack >
-        self.ComboResetTime then
-
+        and not self.BloodthirstPendingAttack
+        and not self.DirectionalSwingActive
+        and CurTime() - (self.ComboLastAttack or 0) > self.ComboResetTime then
         self:ResetCombo()
-
     end
 
-
-
-	if self.IdleTimer <= CurTime() then
-if self.Idle == 0 then
-self.Idle = 1
-end
-if SERVER and self.Idle == 1 then
-self.Weapon:SendWeaponAnim( ACT_VM_IDLE )
-end
-self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
-end
-
-if CLIENT then
-
-    local ply = self:GetOwner()
-
-    if IsValid(ply) then
-
-        local curTime = CurTime()
-
-        -----------------------------------------------------
-        -- НАЧАЛО КЛИЕНТСКОГО ЗАРЯДА
-        -----------------------------------------------------
-        -- Не используем self.ChargeStart.
-        -- Клиент самостоятельно отслеживает момент, когда
-        -- игрок держит ЛКМ И КД уже закончился.
-        -----------------------------------------------------
-
-        if ply:KeyDown(IN_ATTACK)
-        and curTime >= self:GetNextPrimaryFire() then
-
-            if not self.ClientChargeStart then
-
-                self.ClientChargeStart = curTime
-
-            end
-
-        else
-
-            self.ClientChargeStart = nil
-
+    if self.IdleTimer and self.IdleTimer <= CurTime() then
+        if self.Idle == 0 then self.Idle = 1 end
+        if SERVER and self.Idle == 1 then
+            self:SendWeaponAnim(ACT_VM_IDLE)
         end
-
-
-        -----------------------------------------------------
-        -- FOV ЗАРЯДА
-        -----------------------------------------------------
-
-        if self.ClientChargeStart then
-
-            local startFOV = 72
-            local endFOV = 52
-
-            local chargeTime =
-                math.Clamp(
-                    curTime - self.ClientChargeStart,
-                    0,
-                    self.ChargeMaxTime
-                )
-
-            local progress =
-                math.Clamp(
-                    chargeTime / self.ChargeMaxTime,
-                    0,
-                    1
-                )
-
-            self.ViewModelFOV =
-                Lerp(
-                    progress,
-                    startFOV,
-                    endFOV
-                )
-
-        else
-
-            self.ViewModelFOV = 72
-
-        end
-
+        local vm = ply:GetViewModel()
+        self.IdleTimer = CurTime() + (IsValid(vm) and vm:SequenceDuration() or 1)
     end
-
-end
 end
 
 
@@ -736,47 +449,8 @@ function SWEP:PerformPrimaryAttack(heldTime)
     end
 
 
-    -- =====================================================
-    -- CHARGED ATTACK
-    -- =====================================================
-
-    if heldTime >= self.ChargeStartTime then
-
-        -- Заряженный удар полностью ломает старое комбо.
-        self:ResetCombo()
-
-      ply:SetAnimation(PLAYER_ATTACK1)
-
-        self:SendWeaponAnim(
-            ACT_VM_PRIMARYATTACK
-        )
-
-        ply:EmitSound(
-            "weapons/iceaxe/iceaxe_swing1.wav",
-            90,
-            55
-        )
-
-        ply:ViewPunch(
-            Angle(
-                math.Rand(-5,5),
-                math.Rand(-5,5),
-                math.Rand(-5,5)
-            )
-        )
-
-        self:DoChargedSlash(
-            heldTime
-        )
-
-        self:SetNextPrimaryFire(
-            CurTime() +
-            self.ComboFinishCooldown
-        )
-
-        return
-    end
-
+    -- Длинное удержание теперь обрабатывается directional swing в Think.
+    -- Эта функция вызывается только для коротких нажатий.
 
     -- =====================================================
     -- ОЧЕНЬ БЫСТРЫЙ КЛИК = ОБЫЧНЫЙ КОМБО-УДАР
@@ -1043,13 +717,12 @@ function SWEP:StartBloodTeleportAttack()
         ply:HasGodMode()
 
 
-    -- =====================================================
-    -- CANCEL CHARGE / COMBO
-    -- =====================================================
-
-    self.Charging = false
-    self.ChargeStart = nil
-    self.ChargeReleased = true
+    -- Cancel pending LMB input or directional swing before teleporting.
+    self.BloodthirstPendingAttack = nil
+    self.BloodthirstAttackStart = nil
+    if self.DirectionalSwingActive then
+        self:CancelDirectionalSwing()
+    end
 
     self:ResetCombo()
 
@@ -1455,18 +1128,6 @@ function SWEP:SecondaryAttack()
     end
 
 
-    -- =====================================================
-    -- НЕ ДАЁМ ПКМ ВМЕШАТЬСЯ В ЗАРЯД ЛКМ
-    -- =====================================================
-
-    if self.Charging then
-
-        self.Charging = false
-        self.ChargeStart = nil
-        self.ChargeReleased = true
-
-    end
-
 
     -- =====================================================
     -- КД ТОЛЬКО ПОСЛЕ УСПЕШНОЙ ПРОВЕРКИ
@@ -1751,7 +1412,8 @@ function SWEP:ActivateBloodFrenzy()
             dmg:SetDamage(self.BloodFrenzySelfDamagePerSecond)
             dmg:SetAttacker(owner)
             dmg:SetInflictor(self)
-            dmg:SetDamageType(DMG_DIRECT) -- или DMG_SLASH, если хотите "порез"
+            dmg:SetDamageType(DMG_DIRECT) -- self-inflicted Blood Frenzy backlash
+            if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
             dmg:SetDamagePosition(owner:WorldSpaceCenter())
             dmg:SetDamageForce(Vector(0, 0, 0))
 

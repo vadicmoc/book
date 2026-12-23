@@ -113,6 +113,7 @@ function ENT:Explode()
         dmg:SetAttacker(IsValid(owner) and owner or self)
         dmg:SetInflictor(IsValid(wep) and wep or self)
         dmg:SetDamageType(DMG_SLASH)
+        if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(pos)
         dmg:SetDamageForce((ent:GetPos() - pos):GetNormalized() * 400)
         ent:TakeDamageInfo(dmg)

@@ -65,6 +65,7 @@ local function ExplodeBall(ball)
     dmginfo:SetInflictor(ball) 
     dmginfo:SetDamage(40)
     dmginfo:SetDamageType(DMG_BLAST)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmginfo, LOTB_DAMAGE_TYPES.MAGICAL) end
 
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply:Alive() then continue end
@@ -154,7 +155,13 @@ timer.Create(timerName, 0.01, 0, function()
             if not IsValid(ent) then continue end
             if ent:IsPlayer() or ent:IsNPC() then
                 hitAnything = true
-                ent:TakeDamage(BALL_DAMAGE, ball.Owner or ball, ball)
+                local impactDamage = DamageInfo()
+                impactDamage:SetDamage(BALL_DAMAGE)
+                impactDamage:SetAttacker(IsValid(ball.Owner) and ball.Owner or ball)
+                impactDamage:SetInflictor(ball)
+                impactDamage:SetDamageType(DMG_GENERIC)
+                if LOTB_SetDamageType then LOTB_SetDamageType(impactDamage, LOTB_DAMAGE_TYPES.MAGICAL) end
+                ent:TakeDamageInfo(impactDamage)
             end
         end
     end

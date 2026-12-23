@@ -138,6 +138,7 @@ local EFFECT_A = {
                 d:SetAttacker(IsValid(owner) and owner or game.GetWorld())
                 d:SetInflictor(game.GetWorld())
                 d:SetDamageType(DMG_BURN)
+                if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                 d:SetDamagePosition(ent:WorldSpaceCenter())
                 ent:TakeDamageInfo(d)
                 local e = EffectData()
@@ -165,6 +166,7 @@ local EFFECT_A = {
                 d:SetAttacker(IsValid(owner) and owner or game.GetWorld())
                 d:SetInflictor(game.GetWorld())
                 d:SetDamageType(DMG_POISON)
+                if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(d)
             end)
         end,
@@ -197,6 +199,7 @@ local EFFECT_A = {
                 d:SetAttacker(IsValid(owner) and owner or game.GetWorld())
                 d:SetInflictor(game.GetWorld())
                 d:SetDamageType(DMG_POISON)
+                if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(d)
 
                 for _, other in ipairs(ents.FindInSphere(ent:WorldSpaceCenter(), 150)) do
@@ -210,6 +213,7 @@ local EFFECT_A = {
                     od:SetAttacker(IsValid(owner) and owner or game.GetWorld())
                     od:SetInflictor(game.GetWorld())
                     od:SetDamageType(DMG_POISON)
+                    if LOTB_SetDamageType then LOTB_SetDamageType(od, LOTB_DAMAGE_TYPES.MAGICAL) end
                     other:TakeDamageInfo(od)
                 end
             end)
@@ -230,6 +234,7 @@ local EFFECT_A = {
                 d:SetAttacker(IsValid(owner) and owner or game.GetWorld())
                 d:SetInflictor(game.GetWorld())
                 d:SetDamageType(DMG_POISON)
+                if LOTB_SetDamageType then LOTB_SetDamageType(d, LOTB_DAMAGE_TYPES.MAGICAL) end
                 ent:TakeDamageInfo(d)
 
                 local e = EffectData()

@@ -6,6 +6,7 @@ end
 
 SWEP.Base = "weapon_book_base_melee"
 SWEP.PrintName = "'Scav' Primordial Slingshot"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 
 SWEP.Purpose      = "A primitive scavenger's slingshot. Gather various materials with the knife then fire powerful shots with unique effects."
 SWEP.Instructions = "RMB — Knife stab (gathers ammo from trees/rocks/NPCs/players); Hold LMB — Charge attack; Release LMB - Fire; Reload - Apply Arcane projectile."
@@ -322,6 +323,7 @@ self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
     dmg:SetAttacker(ply)
     dmg:SetInflictor(self)
     dmg:SetDamageType(DMG_SLASH)
+    if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.PHYSICAL) end
     dmg:SetDamagePosition(tr.HitPos)
     dmg:SetDamageForce(ply:GetAimVector() * 200)
 

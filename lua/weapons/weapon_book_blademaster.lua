@@ -4,6 +4,7 @@ if SERVER then
 end
 
 SWEP.Base = "weapon_book_base_melee"
+SWEP.CustomDrawSound = "weapons/book_sword_draw.ogg"
 SWEP.PrintName = "'Blademaster' Katana"
 
 SWEP.Purpose      = "This katana, forged by the primordial winds, was used by the champions of the highland shamanic clans. Wind Walk grants precise ghostly movement, speed, dodge chance and guaranteed critical strike. Mirror Image briefly hides you in the mirror-verse, then shatters your image into four unstable illusions."
@@ -124,6 +125,19 @@ SWEP.SpeedBonus = 350
 SWEP.CritChance = 0.15
 SWEP.CritMultiplier = 2.5
 
+-- Directional katana swing
+SWEP.DirectionalSwingLength = 150
+SWEP.DirectionalSwingWidth = 8
+SWEP.DirectionalSwingVisualWidth = 22
+SWEP.DirectionalSwingSamples = 14
+SWEP.DirectionalSwingMaxAngle = 115
+SWEP.DirectionalSwingMaxHoldTime = 0.8
+SWEP.DirectionalSwingAnimationDelay = 0.2
+SWEP.DirectionalSwingDamage = SWEP.Primary.Damage
+SWEP.DirectionalSwingForce = 900
+SWEP.DirectionalSwingBulletFx = true
+SWEP.DirectionalSwingColor = Color(255, 190, 45, 245)
+
 SWEP.VoiceCooldown = 5
 
 SWEP.DrawLines = {
@@ -164,6 +178,7 @@ function SWEP:PlayVoiceLine(lines)
 end
 
 function SWEP:Deploy()
+    self:PlayCustomDrawSound()
     if SERVER then
         self:PlayVoiceLine(self.DrawLines)
     end
@@ -182,29 +197,93 @@ function SWEP:PrimaryAttack()
     local ply = self:GetOwner()
     if not IsFirstTimePredicted() then return end
     if not IsValid(ply) then return end
+    if self.DirectionalSwingActive then return end
 
     local wasInWindWalk = ply.SmokeSlicerActive == true
+    self.DirectionalSwingGuaranteedCrit = wasInWindWalk
+    self.DirectionalSwingCooldown = wasInWindWalk and 1.2 or self.Primary.Delay
 
-    if wasInWindWalk then
-        self:SetNextPrimaryFire(CurTime() + 1.2)
-    else
-        self:SetNextPrimaryFire(CurTime() + self.Primary.Delay)
-    end
+    if not self:StartDirectionalSwing() then return end
+
+    -- Prevent repeated input while the player is preparing the swing.
+    self:SetNextPrimaryFire(CurTime() + (self.DirectionalSwingMaxHoldTime or 0.8))
+end
+
+function SWEP:OnDirectionalSwingAnimation()
+    local ply = self:GetOwner()
+    if not IsValid(ply) then return end
 
     ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
     ply:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 100, 75)
-    ply:ViewPunch(Angle(math.Rand(-25,5), math.Rand(-5,30), math.Rand(-10,10)))
-
-    if SERVER then
-        self:DoVerticalSlash(wasInWindWalk)
-        if wasInWindWalk then
-            self:DeactivateAbility(ply)
-        end
-    end
+    ply:ViewPunch(Angle(math.Rand(-25, 5), math.Rand(-5, 30), math.Rand(-10, 10)))
 
     self.Idle = 0
-    self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
+    local vm = ply:GetViewModel()
+    if IsValid(vm) then
+        self.IdleTimer = CurTime() + vm:SequenceDuration()
+    end
+end
+
+function SWEP:GetDirectionalSwingDamage(tr, damage)
+    local isCrit = self.DirectionalSwingGuaranteedCrit
+        or math.Rand(0, 1) <= (self.CritChance or 0.15)
+
+    if isCrit then
+        return damage * (self.CritMultiplier or 2.5), { isCrit = true }
+    end
+
+    return damage, { isCrit = false }
+end
+
+function SWEP:OnDirectionalSwingHit(tr, damage, hitData)
+    local ply = self:GetOwner()
+    local ent = tr.Entity
+    if not IsValid(ent) or not IsValid(ply) then return end
+
+    if hitData and hitData.isCrit then
+        for c = 1, 20 do
+            timer.Simple(c * 0.02, function()
+                if not IsValid(ent) then return end
+                local effectdata = EffectData()
+                effectdata:SetOrigin(ent:WorldSpaceCenter() + VectorRand() * 20)
+                effectdata:SetNormal(VectorRand():GetNormalized())
+                effectdata:SetScale(120)
+                util.Effect("BloodImpact", effectdata, true, true)
+            end)
+        end
+
+        ply:ViewPunch(Angle(math.Rand(-45, -25), math.Rand(-5, 30), math.Rand(-10, 10)))
+        self:PlayVoiceLine(self.CritLines)
+    end
+
+    timer.Simple(0, function()
+        if not IsValid(ent) or not IsValid(ply) then return end
+        if ent.Health and ent:Health() <= 0 and math.Rand(0, 1) <= 0.33 then
+            if IsValid(self) then self:PlayVoiceLine(self.KillLines) end
+        end
+    end)
+end
+
+function SWEP:OnDirectionalSwingComplete()
+    local ply = self:GetOwner()
+    if IsValid(ply) and self.DirectionalSwingGuaranteedCrit and SERVER then
+        self:DeactivateAbility(ply)
+    end
+
+    self.DirectionalSwingGuaranteedCrit = nil
+    -- Keep DirectionalSwingCooldown until the base state machine applies it
+    -- immediately after this completion callback.
+end
+
+function SWEP:Think()
+    -- The base SWEP's Think handles idle animations, but does not advance
+    -- the directional swing state machine automatically.
+    self:UpdateDirectionalSwing()
+
+    if self.BaseClass and self.BaseClass.Think then
+        self.BaseClass.Think(self)
+    end
 end
 
 if SERVER then
@@ -325,6 +404,10 @@ function SWEP:SecondaryAttack()
     self.NextAbility = CurTime() + self.AbilityCooldown
     self:SetNextSecondaryFire(CurTime() + 0.5)
 
+    -- Wind Walk refreshes the katana attack: the next LMB can be used
+    -- immediately, regardless of its remaining cooldown.
+    self:SetNextPrimaryFire(CurTime())
+
     if SERVER then
         self:ActivateAbility(ply)
     end
@@ -340,22 +423,37 @@ end
 function SWEP:ActivateAbility(ply)
     if ply.SmokeSlicerActive then return end
     ply.SmokeSlicerActive = true
+    local duration = self.AbilityDuration or 5
     self:SetSmokeSlicerInvisible(true)
     ply.SmokeSlicerEndTime = CurTime() + self.AbilityDuration
     ply:EmitSound("weapons/windwalk.wav", 100, 100)
-    ply.SmokeSlicerWalk = ply:GetWalkSpeed()
-    ply.SmokeSlicerRun  = ply:GetRunSpeed()
 
-    ply:SetWalkSpeed(ply.SmokeSlicerWalk + self.SpeedBonus)
-    ply:SetRunSpeed(ply.SmokeSlicerRun + self.SpeedBonus)
+    -- Use Book Dota's external speed bridge when available; otherwise keep
+    -- the standalone addon's original direct WalkSpeed/RunSpeed behavior.
+    if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+        ply.SmokeSlicerUsesDotaSpeed = true
+        EQUIPMENT.SetExternalSpeedBonus(ply, "book_blademaster_windwalk", self.SpeedBonus)
+    else
+        ply.SmokeSlicerUsesDotaSpeed = false
+        ply.SmokeSlicerWalk = ply:GetWalkSpeed()
+        ply.SmokeSlicerRun  = ply:GetRunSpeed()
+
+        ply:SetWalkSpeed(ply.SmokeSlicerWalk + self.SpeedBonus)
+        ply:SetRunSpeed(ply.SmokeSlicerRun + self.SpeedBonus)
+    end
     ply:SetMoveType(MOVETYPE_WALK)
 
-    ply:SetCustomCollisionCheck(true)
+    if EQUIPMENT and isfunction(EQUIPMENT.AddPhasedMovement) then
+        ply.SmokeSlicerUsesSharedPhase = true
+        EQUIPMENT.AddPhasedMovement(ply, "blademaster_wind_walk", duration)
+    else
+        ply.SmokeSlicerUsesSharedPhase = false
+        ply:SetCustomCollisionCheck(true)
+    end
 
     ply:SetRenderMode(RENDERMODE_TRANSALPHA)
     ply:SetColor(Color(255, 255, 255, 40))
 
-    local duration = self.AbilityDuration or 5
     ApplyBookEffect(ply, "blademaster", "Wind Walk", duration, Color(100, 100, 255))
 
     local timerName = "BM_WindWalk_" .. ply:EntIndex()
@@ -377,12 +475,28 @@ function SWEP:DeactivateAbility(ply)
     ply:SetRenderMode(RENDERMODE_NORMAL)
     ply:SetColor(Color(255, 255, 255, 255))
 
-    if ply.SmokeSlicerWalk then
-        ply:SetWalkSpeed(ply.SmokeSlicerWalk)
+    if ply.SmokeSlicerUsesDotaSpeed then
+        if EQUIPMENT and EQUIPMENT.SetExternalSpeedBonus then
+            EQUIPMENT.SetExternalSpeedBonus(ply, "book_blademaster_windwalk", nil)
+        end
+    else
+        if ply.SmokeSlicerWalk then
+            ply:SetWalkSpeed(ply.SmokeSlicerWalk)
+        end
+        if ply.SmokeSlicerRun then
+            ply:SetRunSpeed(ply.SmokeSlicerRun)
+        end
     end
-    if ply.SmokeSlicerRun then
-        ply:SetRunSpeed(ply.SmokeSlicerRun)
+    ply.SmokeSlicerUsesDotaSpeed = nil
+
+    if ply.SmokeSlicerUsesSharedPhase then
+        if EQUIPMENT and isfunction(EQUIPMENT.RemovePhasedMovement) then
+            EQUIPMENT.RemovePhasedMovement(ply, "blademaster_wind_walk")
+        end
+    else
+        ply:SetCustomCollisionCheck(true)
     end
+    ply.SmokeSlicerUsesSharedPhase = nil
 
     RemoveBookEffect(ply, "blademaster")
     ply.SmokeSlicerActive = false
@@ -667,18 +781,18 @@ if SERVER then
     end)
 end
 
+-- Standalone fallback: Wind Walk also works without Book Dota installed.
 hook.Add("ShouldCollide", "GhostBDForm_NoPlayerCollision", function(ent1, ent2)
+    if EQUIPMENT and isfunction(EQUIPMENT.AddPhasedMovement) then return end
     if not IsValid(ent1) or not IsValid(ent2) then return end
 
-    if ent1:IsPlayer() and ent1.SmokeSlicerActive then
-        if ent2:IsPlayer() or ent2:IsNPC() then
-            return false
-        end
+    local function IsWindWalkCollisionTarget(ent)
+        return ent:IsPlayer()
+            or ent:IsNPC()
+            or (ent.IsNextBot and ent:IsNextBot())
+            or ent.CreepClass ~= nil
     end
 
-    if ent2:IsPlayer() and ent2.SmokeSlicerActive then
-        if ent1:IsPlayer() or ent1:IsNPC() then
-            return false
-        end
-    end
+    if ent1:IsPlayer() and ent1.SmokeSlicerActive and IsWindWalkCollisionTarget(ent2) then return false end
+    if ent2:IsPlayer() and ent2.SmokeSlicerActive and IsWindWalkCollisionTarget(ent1) then return false end
 end)
