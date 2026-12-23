@@ -778,18 +778,10 @@ if SERVER then
         if not IsValid(target) or not target:IsPlayer() then return end
         if not target:Alive() then return end
 
+        -- Counter Helix is a held-weapon passive: owning the weapon is not enough.
         local wep = target:GetActiveWeapon()
-        if not IsValid(wep) or wep:GetClass() ~= "weapon_book_helix" then
-            local found = nil
-            for _, w in ipairs(target:GetWeapons()) do
-                if IsValid(w) and w:GetClass() == "weapon_book_helix" then
-                    found = w
-                    break
-                end
-            end
-            if not found then return end
-            wep = found
-        end
+        if not IsValid(wep) or wep:GetClass() ~= "weapon_book_helix" then return end
+        if wep:GetOwner() ~= target then return end
 
         local raw = dmg:GetDamage()
         if raw <= wep.HelixPassiveMinDmg then return end
