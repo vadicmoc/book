@@ -40,6 +40,7 @@ if SERVER then
         self:SetMaterial("models/debug/debugwhite")
         self:SetColor(Color(155, 225, 255, 255))
         self:SetRenderMode(RENDERMODE_TRANSCOLOR)
+        self:SetNoDraw(true)
 
         self:SetMoveType(MOVETYPE_NONE)
         self:SetSolid(SOLID_BBOX)
