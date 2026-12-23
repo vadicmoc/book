@@ -147,6 +147,9 @@ if SERVER then
             local damage = DamageInfo()
             damage:SetDamage(math.min(drain, healthBefore))
             damage:SetDamageType(DMG_DIRECT)
+            if LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+                LOTB_SetDamageType(damage, LOTB_DAMAGE_TYPES.MAGICAL)
+            end
             damage:SetAttacker(owner)
             damage:SetInflictor(IsValid(weapon) and weapon or owner)
             damage:SetDamagePosition(target:WorldSpaceCenter())
