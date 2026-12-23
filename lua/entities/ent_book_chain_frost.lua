@@ -75,14 +75,22 @@ function ENT:FindNextTarget(origin)
     local owner = self.ChainOwner
     local best, bestPriority, bestDistance
 
-    for _, ent in ipairs(ents.FindInSphere(origin, self.ChainRadius)) do
-        if ent == self.ChainTarget or self.Visited[ent] then continue end
+    local radiusSqr = self.ChainRadius * self.ChainRadius
 
-        local valid = ent:GetClass() == "ice_frost_nova" or IsEnemy(ent, owner)
+    -- Scan all entities and measure from WorldSpaceCenter. FindInSphere checks
+    -- entity origins, which can miss large NPCs whose center is inside the chain radius.
+    for _, ent in ipairs(ents.GetAll()) do
+        if ent == self.ChainTarget or self.Visited[ent] then continue end
+        if not IsValid(ent) then continue end
+
+        local isNova = ent:GetClass() == "ice_frost_nova"
+        local valid = isNova and ent:Health() > 0 or IsEnemy(ent, owner)
         if not valid then continue end
 
-        local priority = Priority(ent)
         local distance = origin:DistToSqr(ent:WorldSpaceCenter())
+        if distance > radiusSqr then continue end
+
+        local priority = Priority(ent)
         if not best or priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
             best = ent
             bestPriority = priority
@@ -96,6 +104,7 @@ end
 function ENT:HitTarget(target)
     if not IsValid(target) then self:Remove() return end
 
+    local impactPos = target:WorldSpaceCenter()
     local isNova = target:GetClass() == "ice_frost_nova"
     local damage = isNova and self.NovaDamage or (self.ChainDamage + self.BounceCount * self.DamagePerBounce)
 
@@ -104,7 +113,7 @@ function ENT:HitTarget(target)
     dmg:SetDamageType(DMG_DIRECT)
     dmg:SetAttacker(IsValid(self.ChainOwner) and self.ChainOwner or self)
     dmg:SetInflictor(IsValid(self.ChainWeapon) and self.ChainWeapon or self)
-    dmg:SetDamagePosition(target:WorldSpaceCenter())
+    dmg:SetDamagePosition(impactPos)
     if LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
         LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
     end
@@ -116,7 +125,7 @@ function ENT:HitTarget(target)
 
     self:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 75, 125)
     local effect = EffectData()
-    effect:SetOrigin(target:WorldSpaceCenter())
+    effect:SetOrigin(impactPos)
     effect:SetScale(0.7)
     util.Effect("GlassImpact", effect, true, true)
 
@@ -125,7 +134,6 @@ function ENT:HitTarget(target)
 
     -- Search immediately on impact. Previously-hit targets are excluded,
     -- so the projectile cannot bounce back and forth between the same enemies.
-    local impactPos = target:WorldSpaceCenter()
     local nextTarget = self:FindNextTarget(impactPos)
     if IsValid(nextTarget) then
         self.ChainTarget = nextTarget
