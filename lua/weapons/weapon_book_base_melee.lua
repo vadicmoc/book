@@ -863,7 +863,8 @@ function SWEP:IsDamageableEntity(ent)
     -- They still have their own Health/OnTakeDamage logic and must be valid
     -- targets for the shared melee pipeline (including shovel and artifacts).
     local class = ent:GetClass()
-    if class == "book_dota_tree" or class == "book_dota_rock" then
+    if class == "book_dota_tree" or class == "book_dota_rock"
+        or class == "ice_frost_nova" then
         return true
     end
 
