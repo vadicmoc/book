@@ -30,7 +30,7 @@ SWEP.NovaDamage = 12
 SWEP.NovaInterval = 1.25
 SWEP.NovaDuration = 15
 SWEP.NovaHealth = 200
-SWEP.NovaPullForce = 180
+SWEP.NovaPullForce = 360
 SWEP.NovaBreakRadius = 150
 SWEP.NovaBreakForce = 650
 
