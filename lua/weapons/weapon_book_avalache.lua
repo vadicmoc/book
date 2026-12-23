@@ -107,6 +107,12 @@ function SWEP:Think()
     self:ThinkSecondaryIce()
     if self.ReloadActive then
 
+        local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
+        self.ReloadDuration = reloadDuration
+        self.ReloadEndTime = self.ReloadEndTime or (CurTime() + reloadDuration)
+        self.ReloadNextShot = self.ReloadNextShot or 0
+        self.ReloadIceBallInterval = self.ReloadIceBallInterval or SWEP.ReloadIceBallInterval or 0.04
+
         if CurTime() >= self.ReloadEndTime then
 
             self.ReloadActive = false
@@ -141,7 +147,7 @@ function SWEP:Think()
 
             -- Игрок просто стоит на месте — камеру не крутим.
             -- Осколки летят в случайных направлениях.
-            if SERVER and CurTime() >= self.ReloadNextShot then
+            if SERVER and CurTime() >= (self.ReloadNextShot or 0) then
 
                 self.ReloadNextShot =
                     CurTime() + self.ReloadIceBallInterval
@@ -159,7 +165,7 @@ function SWEP:Think()
     self:UpdateDirectionalSwing()
 
 
-	if self.IdleTimer <= CurTime() then
+	if (self.IdleTimer or 0) <= CurTime() then
 if self.Idle == 0 then
 self.Idle = 1
 end
@@ -312,6 +318,15 @@ function SWEP:SpawnIceBallsAlongSwing(startAngle, endAngle)
     end
 end
 
+SWEP.ReloadDuration = 3
+SWEP.ReloadCooldown = 12
+SWEP.ReloadIceBallInterval = 0.04
+SWEP.ReloadIceBallSpeed = 1250
+SWEP.ReloadIceBallLifeTime = 3
+SWEP.ReloadIceBlockModel = "models/props_wasteland/rockcliff01m.mdl"
+SWEP.ReloadIceBlockScale = 0.85
+SWEP.ReloadIceBlockAlpha = 120
+
 function SWEP:CreateReloadIceBlock()
 
     if CLIENT then return end
@@ -363,7 +378,8 @@ function SWEP:CreateReloadIceBlock()
     -- Удаляем автоматически при окончании действия
     local weapon = self
 
-    timer.Simple(self.ReloadDuration, function()
+    local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
+    timer.Simple(reloadDuration, function()
 
         if IsValid(ice) then
             ice:Remove()
@@ -393,12 +409,15 @@ function SWEP:Reload()
     -- Ставим кулдаун (12 секунд)
     self.NextReloadTime = CurTime() + 12
 
+    local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
+    self.ReloadDuration = reloadDuration
+
     self.ReloadActive = true
-    self.ReloadEndTime = CurTime() + self.ReloadDuration
+    self.ReloadEndTime = CurTime() + reloadDuration
     self.ReloadNextShot = 0
 
     self:SetNextPrimaryFire(
-        CurTime() + self.ReloadDuration
+        CurTime() + reloadDuration
     )
 
     -- Запоминаем состояние игрока
