@@ -1262,6 +1262,7 @@ SWEP.DirectionalSwingRange = 75
 SWEP.DirectionalSwingDamage = 20
 SWEP.DirectionalSwingForce = 600
 SWEP.DirectionalSwingColor = Color(190, 160, 255, 230)
+SWEP.DirectionalSwingAnimationDelay = 0.3
 
 function SWEP:StartDirectionalSwing()
     local ply = self:GetOwner()
@@ -1321,7 +1322,7 @@ function SWEP:UpdateDirectionalSwing()
     local elapsed = CurTime() - (self.DirectionalSwingStartTime or CurTime())
     local isHolding = ply:KeyDown(IN_ATTACK)
     local maxHoldTime = self.DirectionalSwingMaxHoldTime or 0.8
-    local animationDelay = self.DirectionalSwingAnimationDelay or 0.2
+    local animationDelay = self.DirectionalSwingAnimationDelay or 0.3
 
     -- Анимация запускается через 0.2 секунды удержания.
     -- Если игрок отпустил ЛКМ раньше, запускаем её непосредственно перед ударом.
