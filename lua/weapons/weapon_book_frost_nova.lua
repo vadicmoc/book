@@ -27,7 +27,7 @@ SWEP.DrawCrosshair = true
 
 SWEP.NovaRadius = 800
 SWEP.NovaDamage = 12
-SWEP.NovaInterval = 1.25
+nova.NovaInterval = 1.25
 SWEP.NovaDuration = 15
 SWEP.NovaHealth = 200
 SWEP.NovaPullForce = 180
@@ -133,9 +133,10 @@ if SERVER then
         nova.IsLOTBFrostNova = true
         nova.NovaOwner = owner
         nova.NovaWeapon = weapon
+        nova.NovaInterval = IsValid(weapon) and weapon.NovaInterval or 1.25
         nova.NovaHealth = 200
         nova.NovaEndTime = CurTime() + 15
-        nova.NovaNextTick = CurTime() + SWEP.NovaInterval
+        nova.NovaNextTick = CurTime() + nova.NovaInterval
         nova.NovaBaseZ = position.z
         nova:SetHealth(200)
         nova:SetMaxHealth(200)
@@ -172,7 +173,7 @@ if SERVER then
             nova:SetAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
 
             if now < nova.NovaNextTick then return end
-            nova.NovaNextTick = now + SWEP.NovaInterval
+            nova.NovaNextTick = now + nova.NovaInterval
 
             for _, target in ipairs(ents.FindInSphere(nova:GetPos(), 800)) do
                 if not IsNovaEnemy(target, nova.NovaOwner) then continue end
