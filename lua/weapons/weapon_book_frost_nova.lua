@@ -82,6 +82,7 @@ if SERVER then
         owner:RemoveAmmo(12, "book_mana")
         owner.FrostNovaNextUse = CurTime() + 15
         self:SetNextPrimaryFire(CurTime() + 15)
+        ApplyBookEffect(owner, "frost_nova_duration", "Frost Nova", self.NovaDuration, Color(110, 200, 255))
         owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 70)
     end
 else
