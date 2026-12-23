@@ -522,11 +522,45 @@ if SERVER then
 
         local choice = table.Random(wpn.FoodWeapons)
         if choice then
-            attacker:Give(choice)
+            if GiveBookFood then
+                GiveBookFood(attacker, choice)
+            else
+                attacker:Give(choice)
+            end
             attacker:ChatPrint("You found some food: " .. choice .. "!")
             attacker:EmitSound("npc/barnacle/barnacle_crunch3.wav", 100, 100)
         end
     end
+
+    -- Add a charge to an existing food weapon, otherwise give a new one.
+    function GiveBookFood(ply, class)
+        if not IsValid(ply) or not ply:IsPlayer() or not isstring(class) then return nil end
+
+        local existing = ply:GetWeapon(class)
+        if IsValid(existing) then
+            existing:SetFoodCharges(math.max(existing:GetFoodCharges(), 1) + 1)
+            return existing
+        end
+
+        local given = ply:Give(class)
+        if IsValid(given) and given.SetFoodCharges then
+            given:SetFoodCharges(math.max(given:GetFoodCharges(), 1))
+        end
+        return given
+    end
+
+    hook.Add("PlayerCanPickupWeapon", "BookFood_StackPickup", function(ply, wep)
+        if not IsValid(ply) or not IsValid(wep) then return end
+        local stored = weapons.GetStored(wep:GetClass())
+        if not stored or stored.Base ~= "weapon_book_food" then return end
+
+        local existing = ply:GetWeapon(wep:GetClass())
+        if not IsValid(existing) then return end
+
+        existing:SetFoodCharges(math.max(existing:GetFoodCharges(), 1) + 1)
+        wep:Remove()
+        return false
+    end)
 
     hook.Add("EntityTakeDamage", "Binge_FoodDrop", function(target, dmginfo)
         if not IsValid(target) or target.CreepClass ~= nil then return end
