@@ -141,6 +141,8 @@ function ENT:HitTarget(target)
 end
 
 function ENT:Think()
+    if not SERVER then return end
+
     local now = CurTime()
     if now >= self.DieTime then self:Remove() return end
 
