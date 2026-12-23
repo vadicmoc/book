@@ -382,7 +382,8 @@ hook.Add(
         --------------------------------------------------------
 
         if not ent:IsPlayer()
-        and not ent:IsNPC() then
+        and not ent:IsNPC()
+        and ent.CreepClass == nil then
             return
         end
 
@@ -472,7 +473,8 @@ end
         --------------------------------------------------------
 
         if not ent:IsPlayer()
-        and not ent:IsNPC() then
+        and not ent:IsNPC()
+        and ent.CreepClass == nil then
             return
         end
 
@@ -595,7 +597,7 @@ end
             for _, ent in ipairs(ents.GetAll()) do
 
                 if IsValid(ent)
-                and ent:IsNPC()
+                and (ent:IsNPC() or ent.CreepClass ~= nil)
                 and not ent.AvalancheIceFrozen then
 
                     local frost =
