@@ -63,7 +63,6 @@ function ENT:Initialize()
     self.DamagePerBounce = self.DamagePerBounce or 12
     self.NovaDamage = self.NovaDamage or 40
     self.OrbitDuration = self.OrbitDuration or 1.5
-    self.Visited = {}
     self.BounceCount = 0
     self.NextSearch = 0
     self.NextParticle = 0
@@ -80,7 +79,7 @@ function ENT:FindNextTarget(origin)
     -- Scan all entities and measure from WorldSpaceCenter. FindInSphere checks
     -- entity origins, which can miss large NPCs whose center is inside the chain radius.
     for _, ent in ipairs(ents.GetAll()) do
-        if ent == self.ChainTarget or self.Visited[ent] then continue end
+        if ent == self.ChainTarget then continue end
         if not IsValid(ent) then continue end
 
         local isNova = ent:GetClass() == "ice_frost_nova"
@@ -129,11 +128,10 @@ function ENT:HitTarget(target)
     effect:SetScale(0.7)
     util.Effect("GlassImpact", effect, true, true)
 
-    self.Visited[target] = true
     self.BounceCount = self.BounceCount + 1
 
-    -- Search immediately on impact. Previously-hit targets are excluded,
-    -- so the projectile cannot bounce back and forth between the same enemies.
+    -- Search immediately on impact. Only the current target is excluded;
+    -- targets hit earlier remain valid for later bounces.
     local nextTarget = self:FindNextTarget(impactPos)
     if IsValid(nextTarget) then
         self.ChainTarget = nextTarget
