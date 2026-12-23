@@ -6,7 +6,7 @@ ENT.PrintName = "Chain Frost"
 ENT.Spawnable = false
 ENT.AdminOnly = false
 
-local MODEL = "models/props_junk/watermelon01_chunk02b.mdl"
+local MODEL = "models/hunter/misc/sphere025x025.mdl"
 
 local function IsDotaMode()
     return engine.ActiveGamemode() == "dota"
@@ -49,7 +49,7 @@ end
 
 function ENT:Initialize()
     self:SetModel(MODEL)
-    self:SetModelScale(0.65, 0)
+    self:SetModelScale(1.15, 0)
     self:SetMaterial("models/shiny")
     self:SetColor(Color(150, 225, 255))
     self:SetMoveType(MOVETYPE_NONE)
