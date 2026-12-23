@@ -1,23 +1,32 @@
 local effects = {}
 
 net.Receive("BookEffectUpdate", function()
-    local tbl = net.ReadTable() or {}
     effects = {}
 
-    for k, v in pairs(tbl) do
-        effects[k] = v
-        if v.color then
-            effects[k].color = Color(v.color.r, v.color.g, v.color.b, v.color.a)
-        else
-            effects[k].color = Color(80,160,255) 
-        end
+    local count = net.ReadUInt(16)
 
-        effects[k].duration = v.duration or 5
-        effects[k].endTime = v.endTime or (CurTime() + effects[k].duration)
-        effects[k].name = v.name or "Effect"
+    for i = 1, count do
+        local id = net.ReadString()
+        local name = net.ReadString()
+        local endTime = net.ReadFloat()
+        local duration = net.ReadFloat()
+
+        local color = Color(
+            net.ReadUInt(8),
+            net.ReadUInt(8),
+            net.ReadUInt(8),
+            net.ReadUInt(8)
+        )
+
+        effects[id] = {
+            name = name ~= "" and name or "Effect",
+            duration = duration,
+            endTime = endTime,
+            color = color,
+            permanent = duration <= 0
+        }
     end
 end)
-
 
 hook.Add("HUDPaint", "BookEffectsHUD", function()
     if not effects or table.IsEmpty(effects) then return end
@@ -29,19 +38,31 @@ hook.Add("HUDPaint", "BookEffectsHUD", function()
     local spacing = 6
 
     for _, data in pairs(effects) do
-        local duration = data.duration
-        local timeLeft = math.max(0, (data.endTime or (CurTime() + duration)) - CurTime())
-        local frac = math.Clamp(timeLeft / duration, 0, 1)
-        local col = data.color
+        local permanent = data.permanent or (data.duration or 5) <= 0
+        local timeLeft
+        local frac
 
-        draw.RoundedBox(6, x, y, w, h, Color(20,20,20,200))
+        if permanent then
+            frac = 1
+        else
+            timeLeft = math.max(0, (data.endTime or (CurTime() + data.duration)) - CurTime())
+            frac = math.Clamp(timeLeft / data.duration, 0, 1)
+        end
 
-        draw.RoundedBox(6, x+2, y+2, (w-4)*frac, h-4, col)
+        local col = data.color or Color(80, 160, 255)
+
+        draw.RoundedBox(6, x, y, w, h, Color(20, 20, 20, 200))
+        draw.RoundedBox(6, x + 2, y + 2, (w - 4) * frac, h - 4, col)
+
+        local label = data.name or "Effect"
+        if not permanent then
+            label = label .. " (" .. math.ceil(timeLeft) .. " sec)"
+        end
 
         draw.SimpleText(
-            data.name .. " (" .. math.ceil(timeLeft) .. " sec)",
+            label,
             "DermaDefaultBold",
-            x+8, y+h/2,
+            x + 8, y + h / 2,
             color_white,
             TEXT_ALIGN_LEFT,
             TEXT_ALIGN_CENTER
