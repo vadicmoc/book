@@ -40,7 +40,7 @@ SWEP.SecondStarDelay = 0.5
 SWEP.StarFallTime = 0.45
 SWEP.Cooldown = 4
 SWEP.ManaCost = 8
-SWEP.Primary.DefaultClip = SWEP.ManaCost
+SWEP.Primary.DefaultClip = 8
 
 local function IsDotaCreep(ent)
     return IsValid(ent) and ent.CreepClass ~= nil
