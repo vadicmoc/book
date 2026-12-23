@@ -488,6 +488,15 @@ if CLIENT then
                     duration = 0.9
                 }
             end
+
+            -- The separate return chain also snaps when Shadow Form ends.
+            if count >= 1 then
+                darkArtsChainBursts[#darkArtsChainBursts + 1] = {
+                    points = { points[count], ply:WorldSpaceCenter() },
+                    startTime = CurTime(),
+                    duration = 0.9
+                }
+            end
         else
             -- Replace the snapshot immediately: the visible chain grows as
             -- soon as another target is crossed during Shadow Form.
@@ -548,8 +557,6 @@ if CLIENT then
                 continue
             end
 
-            if #points < 2 then continue end
-
             local livePoints = {}
             for i = 1, #points do
                 local point = points[i]
@@ -560,6 +567,7 @@ if CLIENT then
                 end
             end
 
+            -- Original chain: connects every crossed target in sequence.
             for segmentIndex = 1, #livePoints - 1 do
                 local startPos = livePoints[segmentIndex]
                 local endPos = livePoints[segmentIndex + 1]
@@ -584,6 +592,36 @@ if CLIENT then
                     end
 
                     DrawDarkArtsChainLink(center, linkAxis, linkSide, 5, 2.5, 245)
+                end
+            end
+
+            -- Additional live chain: always connects the newest target directly
+            -- to the Shadow Form owner, independently of the target-to-target chain.
+            local lastTargetPos = livePoints[#livePoints]
+            if lastTargetPos then
+                local ownerPos = ply:WorldSpaceCenter()
+                local delta = ownerPos - lastTargetPos
+                local length = delta:Length()
+
+                if length >= 2 then
+                    local axis = delta / length
+                    local reference = math.abs(axis.z) > 0.92 and Vector(0, 1, 0) or Vector(0, 0, 1)
+                    local side = axis:Cross(reference):GetNormalized()
+                    local linkCount = math.Clamp(math.floor(length / 10), 2, 40)
+
+                    for linkIndex = 1, linkCount do
+                        local fraction = (linkIndex - 0.5) / linkCount
+                        local center = LerpVector(fraction, lastTargetPos, ownerPos)
+                        local linkAxis = axis
+                        local linkSide = side
+
+                        if linkIndex % 2 == 0 then
+                            linkAxis = side
+                            linkSide = axis
+                        end
+
+                        DrawDarkArtsChainLink(center, linkAxis, linkSide, 5, 2.5, 245)
+                    end
                 end
             end
         end
