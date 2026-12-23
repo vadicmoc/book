@@ -223,24 +223,89 @@ if CLIENT then
 
     function ENT:Think()
         local now = CurTime()
+        local pos = self:GetPos()
         self:SetRenderAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
 
         local flashUntil = self:GetNWFloat("NovaFlashUntil", 0)
         if flashUntil > (self.NovaLastFlashUntil or 0) then
             self.NovaLastFlashUntil = flashUntil
-            CreateNovaFlash(self:GetPos())
+            CreateNovaFlash(pos)
+        end
+
+        -- Continuous frost shell: glowing core, drifting ice motes and
+        -- rotating streaks around the whole Nova sphere.
+        if now >= (self.NovaNextVisual or 0) then
+            self.NovaNextVisual = now + 0.035
+
+            local emitter = ParticleEmitter(pos)
+            if emitter then
+                local pulse = 0.85 + math.sin(now * 3.5) * 0.15
+
+                local core = emitter:Add("sprites/light_glow02_add", pos)
+                if core then
+                    core:SetVelocity(VectorRand() * 5)
+                    core:SetDieTime(0.12)
+                    core:SetStartAlpha(125)
+                    core:SetEndAlpha(0)
+                    core:SetStartSize(105 * pulse)
+                    core:SetEndSize(125 * pulse)
+                    core:SetColor(165, 225, 255)
+                    core:SetLighting(false)
+                end
+
+                for i = 1, 8 do
+                    local angle = now * 1.8 + i * (math.pi * 2 / 8)
+                    local height = math.sin(now * 2.4 + i * 1.7) * 43
+                    local radial = Vector(math.cos(angle), math.sin(angle), 0)
+                    local spawnPos = pos + radial * math.Rand(52, 68) + Vector(0, 0, height)
+                    local particle = emitter:Add("effects/blueflare1", spawnPos)
+                    if particle then
+                        particle:SetVelocity(radial * math.Rand(12, 35) + Vector(0, 0, math.Rand(-12, 28)))
+                        particle:SetDieTime(math.Rand(0.22, 0.42))
+                        particle:SetStartAlpha(math.Rand(150, 225))
+                        particle:SetEndAlpha(0)
+                        particle:SetStartSize(math.Rand(7, 13))
+                        particle:SetEndSize(0)
+                        particle:SetRoll(math.Rand(0, 360))
+                        particle:SetRollDelta(math.Rand(-3, 3))
+                        particle:SetColor(150, 220, 255)
+                        particle:SetAirResistance(65)
+                        particle:SetGravity(Vector(0, 0, 8))
+                        particle:SetLighting(false)
+                    end
+                end
+
+                for i = 1, 3 do
+                    local phase = now * 2.8 + i * (math.pi * 2 / 3)
+                    local radial = Vector(math.cos(phase), math.sin(phase), math.sin(phase * 1.4) * 0.45)
+                    local particle = emitter:Add("sprites/light_glow02_add", pos + radial * 62)
+                    if particle then
+                        particle:SetVelocity(Vector(-radial.y, radial.x, 0) * 48)
+                        particle:SetDieTime(0.18)
+                        particle:SetStartAlpha(220)
+                        particle:SetEndAlpha(0)
+                        particle:SetStartSize(15)
+                        particle:SetEndSize(2)
+                        particle:SetColor(205, 245, 255)
+                        particle:SetLighting(false)
+                    end
+                end
+
+                emitter:Finish()
+            end
         end
 
         local light = DynamicLight(self:EntIndex())
         if light then
-            light.pos = self:GetPos()
-            light.r = 155
-            light.g = 225
+            light.pos = pos
+            light.r = 145
+            light.g = 220
             light.b = 255
-            local flash = math.Clamp((self:GetNWFloat("NovaFlashUntil", 0) - now) / 0.35, 0, 1)
-            light.brightness = 1.2 + flash * 3
-            light.Size = 170 + flash * 180
-            light.Decay = 650
+            local flash = math.Clamp((flashUntil - now) / 0.35, 0, 1)
+            local pulse = 0.9 + math.sin(now * 3.5) * 0.1
+            light.brightness = (1.8 + flash * 3) * pulse
+            light.Size = 230 + flash * 180
+            light.Decay = 700
             light.DieTime = now + 0.1
         end
 
