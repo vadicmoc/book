@@ -123,21 +123,26 @@ function ENT:HitTarget(target)
     self.Visited[target] = true
     self.BounceCount = self.BounceCount + 1
 
-    if not IsValid(target) or (not isNova and not IsLivingTarget(target)) then
-        local nextTarget = self:FindNextTarget(self:GetPos())
-        if IsValid(nextTarget) then
-            self.ChainTarget = nextTarget
-            self.OrbitUntil = nil
-        else
-            self:Remove()
-        end
+    -- Search immediately on impact. Previously-hit targets are excluded,
+    -- so the projectile cannot bounce back and forth between the same enemies.
+    local impactPos = target:WorldSpaceCenter()
+    local nextTarget = self:FindNextTarget(impactPos)
+    if IsValid(nextTarget) then
+        self.ChainTarget = nextTarget
+        self.OrbitUntil = nil
+        self.NextSearch = 0
         return
     end
 
-    self.ChainTarget = target
-    self.OrbitUntil = CurTime() + self.OrbitDuration
-    self.OrbitAngle = math.Rand(0, math.pi * 2)
-    self.NextSearch = CurTime()
+    -- Orbit only when there was no eligible target at the exact moment of impact.
+    if IsValid(target) and (isNova or IsLivingTarget(target)) then
+        self.ChainTarget = target
+        self.OrbitUntil = CurTime() + self.OrbitDuration
+        self.OrbitAngle = math.Rand(0, math.pi * 2)
+        self.NextSearch = CurTime() + 0.1
+    else
+        self:Remove()
+    end
 end
 
 function ENT:Think()
