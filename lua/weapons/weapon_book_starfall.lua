@@ -1,0 +1,197 @@
+if SERVER then
+    AddCSLuaFile()
+end
+
+SWEP.Base = "weapon_book_base"
+SWEP.PrintName = "Book of Starfall"
+SWEP.Category = "Library of the Banished"
+SWEP.SubCategory = "Artifacts"
+SWEP.Spawnable = true
+SWEP.AdminOnly = false
+
+SWEP.Purpose = "Call down a star on every nearby enemy, then strike the nearest enemy with a second star."
+SWEP.Instructions = "LMB - Starfall. Each nearby enemy is struck by a star. After 0.5 seconds, another star strikes the nearest enemy."
+
+SWEP.ViewModel = "models/weapons/c_slam.mdl"
+SWEP.WorldModel = "models/weapons/w_slam.mdl"
+SWEP.ShowViewModel = false
+SWEP.ShowWorldModel = false
+SWEP.UseHands = true
+SWEP.HoldType = "slam"
+SWEP.VElements = {}
+SWEP.WElements = {}
+SWEP.ViewModelBoneMods = {}
+
+SWEP.Primary.ClipSize = -1
+SWEP.Primary.DefaultClip = -1
+SWEP.Primary.Automatic = false
+SWEP.Primary.Ammo = "none"
+SWEP.Secondary.ClipSize = -1
+SWEP.Secondary.DefaultClip = -1
+SWEP.Secondary.Automatic = false
+SWEP.Secondary.Ammo = "none"
+SWEP.DrawAmmo = false
+SWEP.DrawCrosshair = true
+
+SWEP.StarRadius = 200
+SWEP.BaseStarDamage = 30
+SWEP.DamagePerTarget = 3
+SWEP.SecondStarDelay = 0.5
+SWEP.StarFallTime = 0.45
+SWEP.Cooldown = 4
+SWEP.ManaCost = 8
+
+local function IsDotaCreep(ent)
+    return IsValid(ent) and ent.CreepClass ~= nil
+end
+
+local function IsEnemyTarget(ent, owner)
+    if not IsValid(ent) or ent == owner then return false end
+
+    if ent:IsPlayer() then
+        return ent:Alive() and ent:Team() ~= owner:Team()
+    end
+
+    if ent:IsNPC() then
+        return ent:Health() > 0
+    end
+
+    if IsDotaCreep(ent) then
+        local creepTeam = tonumber(ent.TeamIdAssign) or 0
+        local ownerTeam = owner:Team()
+        return ent:Health() > 0 and (creepTeam == 0 or creepTeam ~= ownerTeam)
+    end
+
+    return false
+end
+
+local function FindStarTargets(owner, radius)
+    local targets = {}
+    local origin = owner:GetPos()
+
+    for _, ent in ipairs(ents.FindInSphere(origin, radius)) do
+        if IsEnemyTarget(ent, owner) then
+            targets[#targets + 1] = ent
+        end
+    end
+
+    return targets
+end
+
+local function FindNearestEnemy(owner, radius)
+    local nearest
+    local nearestDist = radius * radius
+    local origin = owner:GetPos()
+
+    for _, ent in ipairs(ents.FindInSphere(origin, radius)) do
+        if IsEnemyTarget(ent, owner) then
+            local dist = origin:DistToSqr(ent:GetPos())
+            if dist < nearestDist then
+                nearest = ent
+                nearestDist = dist
+            end
+        end
+    end
+
+    return nearest
+end
+
+if SERVER then
+    local function DealStarDamage(owner, weapon, target, damage)
+        if not IsEnemyTarget(target, owner) then return end
+
+        local dmg = DamageInfo()
+        dmg:SetDamage(damage)
+        dmg:SetDamageType(DMG_ENERGYBEAM)
+        dmg:SetAttacker(owner)
+        dmg:SetInflictor(IsValid(weapon) and weapon or owner)
+        dmg:SetDamagePosition(target:WorldSpaceCenter())
+        target:TakeDamageInfo(dmg)
+    end
+
+    local function SpawnFallingStar(owner, weapon, target, damage)
+        if not IsEnemyTarget(target, owner) then return end
+
+        local targetPos = target:WorldSpaceCenter()
+        local spawnPos = targetPos + Vector(0, 0, 600)
+
+        -- A glowing flare acts as the falling star; the impact is handled separately
+        -- so the strike remains reliable even if the visual prop fails to collide.
+        local star = ents.Create("prop_dynamic")
+        if IsValid(star) then
+            star:SetModel("models/props_junk/flare.mdl")
+            star:SetPos(spawnPos)
+            star:SetAngles(Angle(90, 0, 0))
+            star:SetMaterial("models/shiny")
+            star:SetColor(Color(255, 220, 100))
+            star:SetRenderMode(RENDERMODE_TRANSALPHA)
+            star:Spawn()
+            star:SetMoveType(MOVETYPE_FLY)
+            star:SetLocalVelocity(Vector(0, 0, -1350))
+            star:Fire("Kill", "", 0.65)
+        end
+
+        timer.Simple(weapon.StarFallTime or 0.45, function()
+            if not IsValid(owner) or not IsValid(target) then
+                if IsValid(star) then star:Remove() end
+                return
+            end
+
+            local impactPos = target:WorldSpaceCenter()
+            local effect = EffectData()
+            effect:SetOrigin(impactPos)
+            effect:SetScale(1.2)
+            util.Effect("cball_explode", effect, true, true)
+            util.Effect("ManhackSparks", effect, true, true)
+
+            DealStarDamage(owner, weapon, target, damage)
+
+            if IsValid(star) then star:Remove() end
+        end)
+    end
+
+    function SWEP:PrimaryAttack()
+        local owner = self:GetOwner()
+        if not IsValid(owner) or not owner:IsPlayer() or not owner:Alive() or owner.GhostActive then return end
+        if CurTime() < (owner.BookStarfallNextUse or 0) then return end
+
+        if owner:GetAmmoCount("book_mana") < self.ManaCost then
+            owner:EmitSound("buttons/button10.wav", 70, 90)
+            self:SetNextPrimaryFire(CurTime() + 0.2)
+            return
+        end
+
+        local targets = FindStarTargets(owner, self.StarRadius)
+        if #targets == 0 then
+            owner:EmitSound("buttons/button10.wav", 70, 110)
+            self:SetNextPrimaryFire(CurTime() + 0.2)
+            return
+        end
+
+        owner:RemoveAmmo(self.ManaCost, "book_mana")
+        owner.BookStarfallNextUse = CurTime() + self.Cooldown
+        self:SetNextPrimaryFire(CurTime() + self.Cooldown)
+        owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 115)
+
+        -- Damage is calculated once from the number of enemies present at cast time.
+        -- Every first star and the delayed second star uses this exact same value.
+        local starDamage = self.BaseStarDamage + self.DamagePerTarget * #targets
+
+        for _, target in ipairs(targets) do
+            SpawnFallingStar(owner, self, target, starDamage)
+        end
+
+        timer.Simple(self.SecondStarDelay, function()
+            if not IsValid(owner) then return end
+
+            local nearest = FindNearestEnemy(owner, self.StarRadius)
+            if IsValid(nearest) then
+                SpawnFallingStar(owner, self, nearest, starDamage)
+            end
+        end)
+    end
+else
+    function SWEP:PrimaryAttack()
+        self:SetNextPrimaryFire(CurTime() + (self.Cooldown or 4))
+    end
+end
