@@ -45,7 +45,14 @@ local function IsEnemyTarget(ent, owner)
     if not IsValid(ent) or ent == owner then return false end
 
     if ent:IsPlayer() then
-        return ent:Alive() and ent:Team() ~= owner:Team()
+        if not ent:Alive() then return false end
+
+        local ownerTeam = owner:Team()
+        local targetTeam = ent:Team()
+
+        -- Sandbox is free-for-all: players on team 0 can damage each other.
+        -- In team-based modes, players on the same non-zero team are allies.
+        return ownerTeam == 0 or targetTeam == 0 or targetTeam ~= ownerTeam
     end
 
     if ent:IsNPC() then
