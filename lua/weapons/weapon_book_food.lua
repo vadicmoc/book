@@ -687,7 +687,7 @@ SWEP.Base = "weapon_base"
 
 SWEP.Spawnable = false
 SWEP.UseHands = true
-SWEP.DrawAmmo = false
+SWEP.DrawAmmo = true
 SWEP.DrawCrosshair = false
 SWEP.AdminOnly = false
 SWEP.Author 				= "Library of the Banished" 
@@ -754,6 +754,16 @@ SWEP.Food_Mana = 0
 SWEP.Eating = false
 SWEP.EatStartTime = 0
 SWEP.NextEatSound = 0
+function SWEP:CustomAmmoDisplay()
+    return {
+        Draw = true,
+        PrimaryClip = self:GetFoodCharges(),
+        PrimaryAmmo = -1,
+        SecondaryClip = -1,
+        SecondaryAmmo = -1
+    }
+end
+
 function SWEP:PrimaryAttack()
     local ply = self:GetOwner()
     if not IsValid(ply) or self.Eating then return end
