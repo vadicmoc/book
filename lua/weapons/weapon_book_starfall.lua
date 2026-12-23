@@ -193,6 +193,7 @@ if SERVER then
         owner:RemoveAmmo(self.ManaCost, "book_mana")
         owner.BookStarfallNextUse = CurTime() + self.Cooldown
         self:SetNextPrimaryFire(CurTime() + self.Cooldown)
+        ApplyBookEffect(owner, "starfall_cooldown", "Starfall Cooldown", self.Cooldown, Color(255, 190, 70))
         owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 115)
 
         -- Damage is calculated once from the number of enemies present at cast time.
