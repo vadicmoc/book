@@ -737,7 +737,8 @@ SWEP.AdminOnly = false
 
 SWEP.Primary.Ammo = "none"
 SWEP.Secondary.Ammo = "none"
-SWEP.DrawAmmo = false
+-- Show the custom food charge counter returned by CustomAmmoDisplay.
+SWEP.DrawAmmo = true
 SWEP.Weight = 1
 SWEP.AutoSwitchTo = false
 SWEP.AutoSwitchFrom = false
