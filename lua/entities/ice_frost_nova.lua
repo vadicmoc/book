@@ -118,6 +118,13 @@ if SERVER then
         self:Remove()
     end
 
+    function ENT:OnRemove()
+        local owner = self.NovaOwner
+        if IsValid(owner) and owner:IsPlayer() then
+            RemoveBookEffect(owner, "frost_nova_duration")
+        end
+    end
+
     function ENT:OnTakeDamage(dmg)
         if self.NovaBurstDone then return end
 
