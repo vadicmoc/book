@@ -58,6 +58,15 @@ if SERVER then
 
         LOTB_LifeDrainLinks[id] = nil
 
+        local owner = link.Owner
+        local target = link.Target
+        if IsValid(owner) and RemoveBookEffect then
+            RemoveBookEffect(owner, "life_drain_owner_" .. id)
+        end
+        if IsValid(target) and RemoveBookEffect then
+            RemoveBookEffect(target, "life_drain_target_" .. id)
+        end
+
         net.Start("LOTB_LifeDrainStop")
         net.WriteUInt(id, 32)
         net.Broadcast()
@@ -67,15 +76,24 @@ if SERVER then
         LOTB_LifeDrainNextID = LOTB_LifeDrainNextID + 1
         local id = LOTB_LifeDrainNextID
 
+        local duration = weapon.DrainDuration or 10
         LOTB_LifeDrainLinks[id] = {
             ID = id,
             Owner = owner,
             Target = target,
             Weapon = weapon,
             StartTime = CurTime(),
-            EndTime = CurTime() + (weapon.DrainDuration or 10),
+            EndTime = CurTime() + duration,
             LastThink = CurTime()
         }
+
+        -- Each link gets unique effect IDs so several simultaneous links do not overwrite each other.
+        if ApplyBookEffect then
+            ApplyBookEffect(owner, "life_drain_owner_" .. id,
+                "Life Drain: draining a target", duration, Color(190, 25, 55))
+            ApplyBookEffect(target, "life_drain_target_" .. id,
+                "Life Drain: being drained", duration, Color(255, 70, 90))
+        end
 
         net.Start("LOTB_LifeDrainStart")
         net.WriteUInt(id, 32)
