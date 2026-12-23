@@ -121,8 +121,20 @@ function ENT:HitTarget(target)
     util.Effect("GlassImpact", effect, true, true)
 
     self.Visited[target] = true
-    self.ChainTarget = target
     self.BounceCount = self.BounceCount + 1
+
+    if not IsValid(target) or (not isNova and not IsLivingTarget(target)) then
+        local nextTarget = self:FindNextTarget(self:GetPos())
+        if IsValid(nextTarget) then
+            self.ChainTarget = nextTarget
+            self.OrbitUntil = nil
+        else
+            self:Remove()
+        end
+        return
+    end
+
+    self.ChainTarget = target
     self.OrbitUntil = CurTime() + self.OrbitDuration
     self.OrbitAngle = math.Rand(0, math.pi * 2)
     self.NextSearch = CurTime()
