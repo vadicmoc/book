@@ -42,7 +42,7 @@ if SERVER then
         self:SetSolid(SOLID_BBOX)
         self:SetCollisionBounds(Vector(-36, -36, -36), Vector(36, 36, 36))
         self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
-        self:SetTakeDamage(DAMAGE_YES)
+        self:SetSaveValue("m_takedamage", 2)
 
         self.NovaRadius = self.NovaRadius or 800
         self.NovaDamage = self.NovaDamage or 12
@@ -124,6 +124,15 @@ if SERVER then
 
     function ENT:Think()
         local now = CurTime()
+
+        -- Keep the entity safe if initialization was interrupted by an addon reload.
+        self.NovaDuration = self.NovaDuration or 15
+        self.NovaInterval = self.NovaInterval or 1.25
+        self.NovaEndTime = self.NovaEndTime or (now + self.NovaDuration)
+        self.NovaNextTick = self.NovaNextTick or (now + self.NovaInterval)
+        self.NovaRadius = self.NovaRadius or 800
+        self.NovaDamage = self.NovaDamage or 12
+        self.NovaPullForce = self.NovaPullForce or 180
 
         if now >= self.NovaEndTime then
             self:Remove()
