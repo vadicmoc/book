@@ -125,7 +125,7 @@ if SERVER then
         nova:SetMaterial("models/shiny")
         nova:SetColor(Color(155, 225, 255, 255))
         nova:SetRenderMode(RENDERMODE_TRANSCOLOR)
-        nova:SetModelScale(1.5, 0)
+        nova:SetModelScale(4.5, 0)
         nova:SetOwner(owner)
         nova:Spawn()
         nova:Activate()
@@ -154,7 +154,7 @@ if SERVER then
             timer.Remove(timerName)
         end)
 
-        timer.Create(timerName, 0.05, 0, function()
+        timer.Create(timerName, 0.1, 0, function()
             if not IsValid(nova) then
                 timer.Remove(timerName)
                 return
