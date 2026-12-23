@@ -41,6 +41,7 @@ SWEP.DrainDuration = 10
 SWEP.DrainCooldown = 3
 SWEP.DrainHealFraction = 0.5
 SWEP.DrainLeechFraction = 0.5
+SWEP.ManaCost = 10
 
 local function IsDrainTarget(ent, owner)
     if not IsValid(ent) or ent == owner then return false end
@@ -197,7 +198,14 @@ function SWEP:PrimaryAttack()
         return
     end
 
+    if owner:GetAmmoCount("book_mana") < self.ManaCost then
+        if SERVER then owner:EmitSound("buttons/button10.wav", 70, 90) end
+        self:SetNextPrimaryFire(CurTime() + 0.2)
+        return
+    end
+
     if SERVER then
+        owner:RemoveAmmo(self.ManaCost, "book_mana")
         LOTB_StartLifeDrainLink(owner, target, self)
         owner.LifeDrainNextUse = CurTime() + self.DrainCooldown
         owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 90)
@@ -208,7 +216,8 @@ end
 
 if CLIENT then
     local activeLinks = {}
-    local beamMaterial = Material("cable/redlaser")
+    local beamMaterial = Material("effects/laser1")
+    local coreMaterial = Material("sprites/physbeam")
     local glowMaterial = Material("sprites/light_glow02_add")
 
     net.Receive("LOTB_LifeDrainStart", function()
@@ -224,8 +233,7 @@ if CLIENT then
     end)
 
     net.Receive("LOTB_LifeDrainStop", function()
-        local id = net.ReadUInt(32)
-        activeLinks[id] = nil
+        activeLinks[net.ReadUInt(32)] = nil
     end)
 
     hook.Add("PostDrawTranslucentRenderables", "LOTB_LifeDrain_DrawLinks", function(depth, skybox)
@@ -236,29 +244,46 @@ if CLIENT then
             local owner = link.Owner
             local target = link.Target
 
-            if not IsValid(owner) or not IsValid(target) then
-                continue
-            end
-
+            if not IsValid(owner) or not IsValid(target) then continue end
             if (owner:IsPlayer() and not owner:Alive())
-                or (target:IsPlayer() and not target:Alive()) then
-                continue
-            end
+                or (target:IsPlayer() and not target:Alive()) then continue end
 
+            -- Keep the tether attached to the entities, not to their positions at cast time.
             local startPos = owner:IsPlayer() and owner:GetShootPos()
                 or (owner:WorldSpaceCenter() + Vector(0, 0, 20))
             local endPos = target:WorldSpaceCenter()
+            local direction = endPos - startPos
+            local length = direction:Length()
+            if length <= 1 then continue end
 
-            local pulse = 0.75 + math.sin(now * 8 + id) * 0.2
-            local color = Color(190, 25, 55, 220)
+            local normal = direction:GetNormalized()
+            local right = normal:Cross(Vector(0, 0, 1))
+            if right:LengthSqr() < 0.01 then right = normal:Cross(Vector(0, 1, 0)) end
+            right:Normalize()
 
+            local pulse = 0.85 + math.sin(now * 9 + id) * 0.15
+            local wave = math.sin(now * 5 + id) * 2.5
+            local color = Color(255, 15, 45, 255)
+
+            -- Bright, thick outer cable and a hot inner core, visible even against dark maps.
             render.SetMaterial(beamMaterial)
-            render.DrawBeam(startPos, endPos, 3.5 * pulse, now * 0.8, now * 0.8 + 1, color)
-            render.DrawBeam(startPos, endPos, 1.25, 0, 1, Color(255, 115, 135, 235))
+            render.DrawBeam(startPos, endPos, 13 * pulse, now * 1.8, now * 1.8 + length / 80, Color(170, 0, 25, 245))
+            render.DrawBeam(startPos + right * wave, endPos + right * wave, 7 * pulse, now * 2, now * 2 + length / 65, color)
+
+            render.SetMaterial(coreMaterial)
+            render.DrawBeam(startPos - right * wave * 0.45, endPos - right * wave * 0.45, 3.5 * pulse, now * 2.5, now * 2.5 + length / 55, Color(255, 175, 185, 255))
 
             render.SetMaterial(glowMaterial)
-            render.DrawSprite(startPos, 9, 9, Color(255, 70, 90, 180))
-            render.DrawSprite(endPos, 13, 13, Color(255, 35, 65, 210))
+            render.DrawSprite(startPos, 18, 18, Color(255, 35, 65, 245))
+            render.DrawSprite(endPos, 24, 24, Color(255, 20, 50, 255))
+
+            -- Moving bright pulses make the drain direction and active connection easy to read.
+            for i = 0, 3 do
+                local fraction = (now * 0.75 + i * 0.25 + id * 0.07) % 1
+                local pulsePos = LerpVector(fraction, startPos, endPos)
+                    + right * math.sin(now * 7 + i + id) * 3
+                render.DrawSprite(pulsePos, 10, 10, Color(255, 115, 135, 255))
+            end
         end
     end)
 end
