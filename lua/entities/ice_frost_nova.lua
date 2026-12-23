@@ -52,7 +52,7 @@ if SERVER then
         self.NovaInterval = self.NovaInterval or 1.25
         self.NovaDuration = self.NovaDuration or 15
         self.NovaHealth = self.NovaHealth or 200
-        self.NovaPullForce = self.NovaPullForce or 180
+        self.NovaPullForce = self.NovaPullForce or 360
         self.NovaBreakRadius = self.NovaBreakRadius or 150
         self.NovaBreakForce = self.NovaBreakForce or 650
 
@@ -137,7 +137,7 @@ if SERVER then
         self.NovaNextTick = self.NovaNextTick or (now + self.NovaInterval)
         self.NovaRadius = self.NovaRadius or 800
         self.NovaDamage = self.NovaDamage or 12
-        self.NovaPullForce = self.NovaPullForce or 180
+        self.NovaPullForce = self.NovaPullForce or 360
 
         if now >= self.NovaEndTime then
             self:Remove()
@@ -176,9 +176,58 @@ if SERVER then
 end
 
 if CLIENT then
+    local function CreateNovaFlash(position)
+        local emitter = ParticleEmitter(position)
+        if not emitter then return end
+
+        for i = 1, 32 do
+            local angle = math.rad((i / 32) * 360)
+            local direction = Vector(math.cos(angle), math.sin(angle), 0)
+            local particle = emitter:Add("effects/blueflare1", position + direction * 18)
+            if particle then
+                particle:SetVelocity(direction * math.Rand(260, 420) + Vector(0, 0, math.Rand(70, 180)))
+                particle:SetDieTime(math.Rand(0.35, 0.6))
+                particle:SetStartAlpha(245)
+                particle:SetEndAlpha(0)
+                particle:SetStartSize(math.Rand(10, 17))
+                particle:SetEndSize(0)
+                particle:SetRoll(math.Rand(0, 360))
+                particle:SetRollDelta(math.Rand(-4, 4))
+                particle:SetColor(175, 235, 255)
+                particle:SetAirResistance(90)
+                particle:SetGravity(Vector(0, 0, 90))
+                particle:SetLighting(false)
+            end
+        end
+
+        for i = 1, 18 do
+            local direction = VectorRand():GetNormalized()
+            local particle = emitter:Add("sprites/light_glow02_add", position + direction * 12)
+            if particle then
+                particle:SetVelocity(direction * math.Rand(100, 260))
+                particle:SetDieTime(math.Rand(0.25, 0.45))
+                particle:SetStartAlpha(255)
+                particle:SetEndAlpha(0)
+                particle:SetStartSize(math.Rand(14, 24))
+                particle:SetEndSize(0)
+                particle:SetColor(210, 245, 255)
+                particle:SetAirResistance(120)
+                particle:SetLighting(false)
+            end
+        end
+
+        emitter:Finish()
+    end
+
     function ENT:Think()
         local now = CurTime()
         self:SetRenderAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
+
+        local flashUntil = self:GetNWFloat("NovaFlashUntil", 0)
+        if flashUntil > (self.NovaLastFlashUntil or 0) then
+            self.NovaLastFlashUntil = flashUntil
+            CreateNovaFlash(self:GetPos())
+        end
 
         local light = DynamicLight(self:EntIndex())
         if light then
