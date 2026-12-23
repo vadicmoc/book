@@ -196,7 +196,8 @@ function SWEP:PrimaryAttack()
         baseDmg,
         900,
         nil,
-        true
+        true,
+        "magical"
     )
 
     -- 2) Если зачарован — AoE
@@ -215,7 +216,18 @@ function SWEP:PrimaryAttack()
                 if victim:IsPlayer() and victim:Team() == ply:Team() then continue end
                 if victim.GetTeamId and victim:GetTeamId() == ply:Team() then continue end
 
-                victim:TakeDamage(aoeDmg, ply, ply:GetActiveWeapon())
+                local dmg = DamageInfo()
+                dmg:SetDamage(aoeDmg)
+                dmg:SetAttacker(ply)
+                dmg:SetInflictor(self)
+                dmg:SetDamageType(DMG_ENERGYBEAM)
+                if BOOK_DOTA and BOOK_DOTA.SetDamageType and BOOK_DOTA.DAMAGE_TYPES then
+                    BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+                elseif LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+                    LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+                end
+                dmg:SetDamagePosition(victim:WorldSpaceCenter())
+                victim:TakeDamageInfo(dmg)
             end
         end
 
