@@ -62,7 +62,7 @@ if SERVER then
         net.Broadcast()
     end
 
-    local function StartLifeDrainLink(owner, target, weapon)
+    function LOTB_StartLifeDrainLink(owner, target, weapon)
         LOTB_LifeDrainNextID = LOTB_LifeDrainNextID + 1
         local id = LOTB_LifeDrainNextID
 
@@ -198,7 +198,7 @@ function SWEP:PrimaryAttack()
     end
 
     if SERVER then
-        StartLifeDrainLink(owner, target, self)
+        LOTB_StartLifeDrainLink(owner, target, self)
         owner.LifeDrainNextUse = CurTime() + self.DrainCooldown
         owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 90)
     end
