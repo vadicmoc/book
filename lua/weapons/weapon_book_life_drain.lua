@@ -42,7 +42,7 @@ SWEP.DrainCooldown = 3
 SWEP.DrainHealFraction = 0.5
 SWEP.DrainLeechFraction = 0.5
 SWEP.ManaCost = 10
-SWEP.Primary.DefaultClip = SWEP.ManaCost
+SWEP.Primary.DefaultClip = 10
 
 local function IsDrainTarget(ent, owner)
     if not IsValid(ent) or ent == owner then return false end
