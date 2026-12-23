@@ -136,12 +136,6 @@ function SWEP:Think()
     self:ThinkSecondaryIce()
     if self.ReloadActive then
 
-        local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
-        self.ReloadDuration = reloadDuration
-        self.ReloadEndTime = self.ReloadEndTime or (CurTime() + reloadDuration)
-        self.ReloadNextShot = self.ReloadNextShot or 0
-        self.ReloadIceBallInterval = self.ReloadIceBallInterval or SWEP.ReloadIceBallInterval or 0.04
-
         if CurTime() >= self.ReloadEndTime then
 
             self.ReloadActive = false
@@ -176,7 +170,7 @@ function SWEP:Think()
 
             -- Игрок просто стоит на месте — камеру не крутим.
             -- Осколки летят в случайных направлениях.
-            if SERVER and CurTime() >= (self.ReloadNextShot or 0) then
+            if SERVER and CurTime() >= self.ReloadNextShot then
 
                 self.ReloadNextShot =
                     CurTime() + self.ReloadIceBallInterval
@@ -267,7 +261,7 @@ self:SetNextPrimaryFire(CurTime() + 1)
 	
 
 	
-	if (self.IdleTimer or 0) <= CurTime() then
+	if self.IdleTimer <= CurTime() then
 if self.Idle == 0 then
 self.Idle = 1
 end
@@ -519,8 +513,7 @@ function SWEP:CreateReloadIceBlock()
     -- Удаляем автоматически при окончании действия
     local weapon = self
 
-    local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
-    timer.Simple(reloadDuration, function()
+    timer.Simple(self.ReloadDuration, function()
 
         if IsValid(ice) then
             ice:Remove()
@@ -550,15 +543,12 @@ function SWEP:Reload()
     -- Ставим кулдаун (12 секунд)
     self.NextReloadTime = CurTime() + 12
 
-    local reloadDuration = self.ReloadDuration or SWEP.ReloadDuration or 3
-    self.ReloadDuration = reloadDuration
-
     self.ReloadActive = true
-    self.ReloadEndTime = CurTime() + reloadDuration
+    self.ReloadEndTime = CurTime() + self.ReloadDuration
     self.ReloadNextShot = 0
 
     self:SetNextPrimaryFire(
-        CurTime() + reloadDuration
+        CurTime() + self.ReloadDuration
     )
 
     -- Запоминаем состояние игрока
