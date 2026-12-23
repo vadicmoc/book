@@ -70,7 +70,7 @@ function ENT:Initialize()
     self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 70, 145)
 end
 
-function ENT:FindNextTarget(origin)
+function ENT:FindNextTarget(origin, excludeTarget)
     local owner = self.ChainOwner
     local best, bestPriority, bestDistance
 
@@ -79,7 +79,7 @@ function ENT:FindNextTarget(origin)
     -- Scan all entities and measure from WorldSpaceCenter. FindInSphere checks
     -- entity origins, which can miss large NPCs whose center is inside the chain radius.
     for _, ent in ipairs(ents.GetAll()) do
-        if ent == self.ChainTarget then continue end
+        if ent == excludeTarget then continue end
         if not IsValid(ent) then continue end
 
         local isNova = ent:GetClass() == "ice_frost_nova"
@@ -132,7 +132,7 @@ function ENT:HitTarget(target)
 
     -- Search immediately on impact. Only the current target is excluded;
     -- targets hit earlier remain valid for later bounces.
-    local nextTarget = self:FindNextTarget(impactPos)
+    local nextTarget = self:FindNextTarget(impactPos, target)
     if IsValid(nextTarget) then
         self.ChainTarget = nextTarget
         self.OrbitUntil = nil
@@ -167,7 +167,7 @@ function ENT:Think()
 
     if self.OrbitUntil and now >= self.NextSearch then
         self.NextSearch = now + 0.1
-        local nextTarget = self:FindNextTarget(target:WorldSpaceCenter())
+        local nextTarget = self:FindNextTarget(target:WorldSpaceCenter(), target)
         if IsValid(nextTarget) then
             self.ChainTarget = nextTarget
             self.OrbitUntil = nil
