@@ -49,6 +49,17 @@ if SERVER then
         if target:IsPlayer() and not target:Alive() then return end
         if (target:IsNPC() or target.CreepClass ~= nil) and target:Health() <= 0 then return end
 
+        if engine.ActiveGamemode() == "dota" then
+            if target:IsPlayer() and owner:Team() ~= 0 and target:Team() == owner:Team() then return end
+            if target.CreepClass ~= nil then
+                local team = tonumber(target.TeamIdAssign) or 0
+                if team ~= 0 and team == owner:Team() then return end
+            end
+        elseif target:IsPlayer() and engine.ActiveGamemode() ~= "sandbox"
+            and owner:Team() ~= 0 and target:Team() == owner:Team() then
+            return
+        end
+
         local projectile = ents.Create("ent_book_chain_frost")
         if not IsValid(projectile) then return end
         projectile:SetPos(owner:GetShootPos() + owner:GetAimVector() * 24)
