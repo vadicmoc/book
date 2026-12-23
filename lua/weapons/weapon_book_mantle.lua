@@ -74,11 +74,13 @@ if SERVER then
     function SWEP:Initialize()
         self.BaseClass.Initialize(self)
 
-        self.NextAbility = 0
+        local owner = self:GetOwner()
+        self.NextAbility = IsValid(owner) and (tonumber(owner._GlimmerCapeNextAbility) or 0) or 0
         self.State = "idle"
         self.StateStart = 0
 
-        -- На кого применён глиммер (nil = на себя, иначе Player)
+        -- TargetIsAlly distinguishes an invalid ally reference from a self-cast.
+        self.TargetIsAlly = false
         self.AllyTarget = nil
         -- Оригинальный цвет цели (для восстановления альфы)
         self.TargetOriginalColor = nil
@@ -90,14 +92,21 @@ if SERVER then
         self:SetNWFloat("GlimmerNextAbility", 0)
     end
 
-    function SWEP:SyncState()
-        self:SetNWString("GlimmerState", self.State or "idle")
-        self:SetNWFloat("GlimmerStateStart", self.StateStart or 0)
-        self:SetNWFloat("GlimmerNextAbility", self.NextAbility or 0)
+    local function GetCooldownEnd(wep)
+        local ply = wep:GetOwner()
+        local weaponEnd = tonumber(wep.NextAbility) or 0
+        local playerEnd = IsValid(ply) and (tonumber(ply._GlimmerCapeNextAbility) or 0) or 0
+        return math.max(weaponEnd, playerEnd)
     end
 
     local function GetCooldownRemaining(wep)
-        return math.max((wep.NextAbility or 0) - CurTime(), 0)
+        return math.max(GetCooldownEnd(wep) - CurTime(), 0)
+    end
+
+    function SWEP:SyncState()
+        self:SetNWString("GlimmerState", self.State or "idle")
+        self:SetNWFloat("GlimmerStateStart", self.StateStart or 0)
+        self:SetNWFloat("GlimmerNextAbility", GetCooldownEnd(self))
     end
 
     function SWEP:UpdateCooldownEffect()
@@ -114,7 +123,7 @@ if SERVER then
 
     function SWEP:PlayCooldownDeniedSound()
         -- Play only once during the current cooldown, even if LMB/RMB is held.
-        local cooldownEnd = self.NextAbility or 0
+        local cooldownEnd = GetCooldownEnd(self)
         if self.LastCooldownDeniedSoundEnd == cooldownEnd then return end
 
         self.LastCooldownDeniedSoundEnd = cooldownEnd
@@ -134,9 +143,12 @@ if SERVER then
         target:SetRenderMode(RENDERMODE_TRANSCOLOR)
     end
 
-    local function RestoreAlpha(target, origColRef)
+    local function RestoreAlpha(target, origColRef, originalRenderMode)
         if not IsValid(target) then return end
         target:SetColor(origColRef[1] or Color(255, 255, 255, 255))
+        if originalRenderMode ~= nil then
+            target:SetRenderMode(originalRenderMode)
+        end
     end
 
     ---------------------------------------------------------
@@ -160,8 +172,14 @@ if SERVER then
     -- КТО ПОЛУЧАЕТ ЭФФЕКТ
     ---------------------------------------------------------
     function SWEP:GetTarget()
-        if IsValid(self.AllyTarget) then return self.AllyTarget end
-        return self:GetOwner()
+        -- Never fall back to the caster if an ally target became invalid.
+        if self.TargetIsAlly then
+            if IsValid(self.AllyTarget) then return self.AllyTarget end
+            return nil
+        end
+
+        local owner = self:GetOwner()
+        return IsValid(owner) and owner or nil
     end
 
     ---------------------------------------------------------
@@ -169,6 +187,10 @@ if SERVER then
     ---------------------------------------------------------
     function SWEP:Deploy()
         local ret = self.BaseClass.Deploy(self)
+        local ply = self:GetOwner()
+        if IsValid(ply) then
+            self.NextAbility = tonumber(ply._GlimmerCapeNextAbility) or 0
+        end
         self:SendWeaponAnim(ACT_SLAM_DETONATOR_THROW_DRAW)
         self:SyncState()
         return ret
@@ -177,6 +199,13 @@ if SERVER then
     function SWEP:Holster()
         -- Glimmer remains active when another weapon is selected.
         return self.BaseClass.Holster(self)
+    end
+
+    function SWEP:OnDrop()
+        -- A dropped weapon must not leave its previous target invisible.
+        self:CancelInvisibility()
+        -- Cooldown belongs to the player, not to the dropped weapon entity.
+        self.NextAbility = 0
     end
 
     function SWEP:OnRemove()
@@ -208,30 +237,35 @@ if SERVER then
 
     function SWEP:CancelInvisibility()
         if self.State == "idle" then
-            local target = self:GetTarget()
-            ClearMagicShield(target, self)
+            ClearMagicShield(self:GetTarget(), self)
             return
         end
 
         local target = self:GetTarget()
         local origRef
+        local originalRenderMode
 
-        if IsValid(self.AllyTarget) then
+        if self.TargetIsAlly then
             origRef = { self.TargetOriginalColor }
+            originalRenderMode = self.TargetOriginalRenderMode
         else
             origRef = { self.OwnerOriginalColor }
+            originalRenderMode = self.OwnerOriginalRenderMode
         end
 
         if IsValid(target) and origRef then
-            RestoreAlpha(target, origRef)
+            RestoreAlpha(target, origRef, originalRenderMode)
         end
 
         self:ClearEffect(target)
         ClearMagicShield(target, self)
 
         self.AllyTarget = nil
+        self.TargetIsAlly = false
         self.TargetOriginalColor = nil
         self.OwnerOriginalColor = nil
+        self.TargetOriginalRenderMode = nil
+        self.OwnerOriginalRenderMode = nil
 
         self.State = "idle"
         self.StateStart = 0
@@ -281,26 +315,34 @@ if SERVER then
     ---------------------------------------------------------
     function SWEP:StartGlimmer(isAlly)
         local ply = self:GetOwner()
-        if not IsValid(ply) then return end
+        if not IsValid(ply) then return false end
+
+        local now = CurTime()
+        if self.State ~= "idle" or now < GetCooldownEnd(self) then return false end
 
         local target
         if isAlly then
             target = self:FindAllyTarget()
             if not IsValid(target) then
                 ply:EmitSound("buttons/button10.wav", 70, 70)
-                return
+                return false
             end
+            self.TargetIsAlly = true
             self.AllyTarget = target
             self.TargetOriginalColor = target:GetColor()
+            self.TargetOriginalRenderMode = target:GetRenderMode()
         else
+            self.TargetIsAlly = false
             self.AllyTarget = nil
             self.OwnerOriginalColor = ply:GetColor()
+            self.OwnerOriginalRenderMode = ply:GetRenderMode()
             target = ply
         end
 
         self.State = "charging"
-        self.StateStart = CurTime()
-        self.NextAbility = CurTime() + self.Cooldown
+        self.StateStart = now
+        self.NextAbility = now + self.Cooldown
+        ply._GlimmerCapeNextAbility = self.NextAbility
         self:SyncState()
 
         self:SetEffect(target, isAlly and "Glimmer (Ally Charging)" or "Glimmer (Charging)",
@@ -309,8 +351,10 @@ if SERVER then
         if not isAlly then
             ply:SetAnimation(PLAYER_ATTACK1)
         end
+        self:SyncState()
         self:SendWeaponAnim(ACT_SLAM_STICKWALL_ATTACH2)
         ply:EmitSound("weapons/glimmer.ogg", 100, 100)
+        return true
     end
 
     ---------------------------------------------------------
@@ -332,7 +376,7 @@ if SERVER then
             return
         end
 
-        if CurTime() < self.NextAbility then
+        if CurTime() < GetCooldownEnd(self) then
             self:PlayCooldownDeniedSound()
             self:SetNextPrimaryFire(CurTime() + 0.3)
             return
@@ -361,7 +405,7 @@ if SERVER then
             return
         end
 
-        if CurTime() < self.NextAbility then
+        if CurTime() < GetCooldownEnd(self) then
             self:PlayCooldownDeniedSound()
             self:SetNextSecondaryFire(CurTime() + 0.3)
             return
@@ -376,7 +420,10 @@ if SERVER then
     ---------------------------------------------------------
     function SWEP:ThinkGlimmer()
         local ply = self:GetOwner()
-        if not IsValid(ply) then return end
+        if not IsValid(ply) then
+            self:CancelInvisibility()
+            return
+        end
         if not ply:Alive() then
             self:CancelInvisibility()
             return
@@ -385,8 +432,8 @@ if SERVER then
         local now = CurTime()
         local target = self:GetTarget()
 
-        -- Если цель пропала/умерла/в лобби — снимаем эффект
-        if IsValid(self.AllyTarget) then
+        -- An ally target must remain valid for the whole cast and invisibility.
+        if self.TargetIsAlly then
             if not IsValid(target)
                 or not target:Alive()
                 or target:GetNWBool("InLobby", false)
@@ -394,11 +441,13 @@ if SERVER then
                 self:CancelInvisibility()
                 return
             end
+        elseif not IsValid(target) then
+            self:CancelInvisibility()
+            return
         end
 
-        -- Восстанавливаем ссылку на оригинальный цвет
         local origRef
-        if IsValid(self.AllyTarget) then
+        if self.TargetIsAlly then
             origRef = { self.TargetOriginalColor }
         else
             origRef = { self.OwnerOriginalColor }
@@ -438,14 +487,20 @@ if SERVER then
 
             if elapsed >= self.InvisDuration then
                 if IsValid(target) then
-                    RestoreAlpha(target, origRef)
+                    local originalRenderMode = self.TargetIsAlly
+                        and self.TargetOriginalRenderMode
+                        or self.OwnerOriginalRenderMode
+                    RestoreAlpha(target, origRef, originalRenderMode)
                 end
                 self:ClearEffect(target)
                 ClearMagicShield(target, self)
 
                 self.AllyTarget = nil
+                self.TargetIsAlly = false
                 self.TargetOriginalColor = nil
                 self.OwnerOriginalColor = nil
+                self.TargetOriginalRenderMode = nil
+                self.OwnerOriginalRenderMode = nil
 
                 self.State = "idle"
                 self.StateStart = 0
