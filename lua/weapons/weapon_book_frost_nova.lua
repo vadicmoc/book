@@ -27,7 +27,7 @@ SWEP.DrawCrosshair = true
 
 SWEP.NovaRadius = 800
 SWEP.NovaDamage = 12
-nova.NovaInterval = 1.25
+SWEP.NovaInterval = 1.25
 SWEP.NovaDuration = 15
 SWEP.NovaHealth = 200
 SWEP.NovaPullForce = 180
