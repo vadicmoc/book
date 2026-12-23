@@ -99,6 +99,9 @@ if SERVER then
         local dmg = DamageInfo()
         dmg:SetDamage(damage)
         dmg:SetDamageType(DMG_ENERGYBEAM)
+        if LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+            LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+        end
         dmg:SetAttacker(owner)
         dmg:SetInflictor(IsValid(weapon) and weapon or owner)
         dmg:SetDamagePosition(target:WorldSpaceCenter())
