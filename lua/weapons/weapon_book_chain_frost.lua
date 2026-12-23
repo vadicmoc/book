@@ -80,6 +80,7 @@ if SERVER then
         owner:RemoveAmmo(self.ManaCost, "book_mana")
         owner.ChainFrostNextUse = CurTime() + self.Cooldown
         self:SetNextPrimaryFire(CurTime() + self.Cooldown)
+        ApplyBookEffect(owner, "chain_frost_cooldown", "Chain Frost Cooldown", self.Cooldown, Color(110, 200, 255))
         owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 110)
     end
 else
