@@ -506,24 +506,16 @@ if SERVER then
         return true
     end
 
-    hook.Add("EntityTakeDamage", "Binge_FoodDrop", function(target, dmginfo)
-        if not IsValid(target) then return end
-        if target.Health and target:Health() - dmginfo:GetDamage() > 0 then return end
-
-        local attacker  = dmginfo:GetAttacker()
-        local inflictor = dmginfo:GetInflictor()
-
+    local function GiveBingeFood(attacker, target)
         if not IsValid(attacker) or not attacker:IsPlayer() then return end
-        if not IsBingeInflictor(inflictor) then return end
-        if not CanDropFoodFrom(attacker, target) then return end
+        if not IsValid(target) or not CanDropFoodFrom(attacker, target) then return end
 
         -- 50% chance, matching the weapon's passive description.
         if math.random() > 0.5 then return end
 
         local wpn = attacker:GetActiveWeapon()
         if not IsValid(wpn) or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then
-            -- Если в руках не Binge Eater (например, метнул проп, а потом сменил
-            -- оружие) — берём список из SWEP-таблицы напрямую.
+            -- The weapon may have been switched after the killing hit.
             wpn = SWEP
             if not wpn or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then return end
         end
@@ -534,6 +526,30 @@ if SERVER then
             attacker:ChatPrint("You found some food: " .. choice .. "!")
             attacker:EmitSound("npc/barnacle/barnacle_crunch3.wav", 100, 100)
         end
+    end
+
+    hook.Add("EntityTakeDamage", "Binge_FoodDrop", function(target, dmginfo)
+        if not IsValid(target) or target.CreepClass ~= nil then return end
+        if target.Health and target:Health() - dmginfo:GetDamage() > 0 then return end
+
+        local attacker  = dmginfo:GetAttacker()
+        local inflictor = dmginfo:GetInflictor()
+
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+        if not IsBingeInflictor(inflictor) then return end
+        GiveBingeFood(attacker, target)
+    end)
+
+    -- DotA creeps handle lethal damage in their own damage hook: they set
+    -- engine damage to zero and call Die() manually. EntityTakeDamage therefore
+    -- cannot reliably detect their final hit, so the creep base emits this event.
+    hook.Add("LOTB_BingeCreepKilled", "Binge_FoodDrop_DotaCreep", function(attacker, target, dmginfo)
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+        if not IsValid(target) or target.CreepClass == nil then return end
+
+        local inflictor = IsValid(dmginfo) and dmginfo:GetInflictor() or NULL
+        if not IsBingeInflictor(inflictor) then return end
+        GiveBingeFood(attacker, target)
     end)
 end
 if SERVER then
