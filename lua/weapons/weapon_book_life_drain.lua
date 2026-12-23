@@ -24,25 +24,21 @@ SWEP.VElements = {}
 SWEP.WElements = {}
 SWEP.ViewModelBoneMods = {}
 
-SWEP.Primary.ClipSize = -1
-SWEP.Primary.DefaultClip = -1
-SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "none"
-SWEP.Secondary.ClipSize = -1
-SWEP.Secondary.DefaultClip = -1
-SWEP.Secondary.Automatic = false
-SWEP.Secondary.Ammo = "none"
+
 SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 
 SWEP.DrainRate = 12
 SWEP.DrainRange = 400
 SWEP.DrainDuration = 10
+
 SWEP.DrainCooldown = 3
+
 SWEP.DrainHealFraction = 0.5
 SWEP.DrainLeechFraction = 0.5
-SWEP.ManaCost = 10
-SWEP.Primary.DefaultClip = 10
+
+SWEP.ManaCost = 8
+SWEP.Primary.DefaultClip = 8
 
 local function IsDrainTarget(ent, owner)
     if not IsValid(ent) or ent == owner then return false end

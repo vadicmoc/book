@@ -47,8 +47,9 @@ SWEP.AdminOnly = false
 SWEP.Purpose = "Summons bone wings that allow flight and gliding for 14 seconds."
 
 SWEP.Duration = 14
-SWEP.ManaCost = 8
 SWEP.Cooldown = 28 
+SWEP.ManaCost = 8
+
 SWEP.Primary.DefaultClip = 8
 SWEP.WingModels = {
     "models/Gibs/HGIBS_scapula.mdl",

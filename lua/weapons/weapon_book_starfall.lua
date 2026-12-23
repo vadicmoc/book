@@ -22,23 +22,18 @@ SWEP.VElements = {}
 SWEP.WElements = {}
 SWEP.ViewModelBoneMods = {}
 
-SWEP.Primary.ClipSize = -1
-SWEP.Primary.DefaultClip = -1
-SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "none"
-SWEP.Secondary.ClipSize = -1
-SWEP.Secondary.DefaultClip = -1
-SWEP.Secondary.Automatic = false
-SWEP.Secondary.Ammo = "none"
+
 SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 
-SWEP.StarRadius = 200
+SWEP.StarRadius = 400
 SWEP.BaseStarDamage = 30
 SWEP.DamagePerTarget = 3
 SWEP.SecondStarDelay = 0.5
 SWEP.StarFallTime = 0.45
+
 SWEP.Cooldown = 4
+
 SWEP.ManaCost = 8
 SWEP.Primary.DefaultClip = 8
 
