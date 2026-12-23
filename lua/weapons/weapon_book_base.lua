@@ -840,7 +840,8 @@ end
 
 
 function ApplyBookEffect(ply, id, name, duration, color)
-    if not SERVER or not IsValid(ply) then return end
+    -- Book effects are sent through net.Send and can only be assigned to players.
+    if not SERVER or not IsValid(ply) or not ply:IsPlayer() then return end
 
     ply.ActiveBookEffects = ply.ActiveBookEffects or {}
 
@@ -859,7 +860,8 @@ function ApplyBookEffect(ply, id, name, duration, color)
 end
 
 function RemoveBookEffect(ply, id)
-    if not SERVER or not IsValid(ply) then return end
+    -- NPCs do not have a client-side Book Effects HUD recipient.
+    if not SERVER or not IsValid(ply) or not ply:IsPlayer() then return end
     if not ply.ActiveBookEffects then return end
 
     ply.ActiveBookEffects[id] = nil
