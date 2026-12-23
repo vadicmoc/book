@@ -151,6 +151,7 @@ if SERVER then
         local phys = nova:GetPhysicsObject()
         if IsValid(phys) then
             phys:EnableMotion(false)
+            phys:Wake()
         end
 
         nova:SetCollisionGroup(COLLISION_GROUP_WEAPON)
@@ -161,9 +162,7 @@ if SERVER then
             timer.Remove(timerName)
         end)
 
-        -- The orb is stationary. Do not replicate SetPos/SetAngles every frame:
-        -- frequent server-side transform updates cause unnecessary network traffic.
-        timer.Create(timerName, nova.NovaInterval, 0, function()
+        timer.Create(timerName, 0.1, 0, function()
             if not IsValid(nova) then
                 timer.Remove(timerName)
                 return
@@ -174,6 +173,14 @@ if SERVER then
                 nova:Remove()
                 return
             end
+
+            local pos = nova:GetPos()
+            pos.z = nova.NovaBaseZ + math.sin(now * 2.5) * 8
+            nova:SetPos(pos)
+            nova:SetAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
+
+            if now < nova.NovaNextTick then return end
+            nova.NovaNextTick = now + nova.NovaInterval
 
             for _, target in ipairs(ents.FindInSphere(nova:GetPos(), 800)) do
                 if not IsNovaEnemy(target, nova.NovaOwner) then continue end
@@ -186,12 +193,6 @@ if SERVER then
                 if pull:LengthSqr() > 1 and target.SetVelocity then
                     target:SetVelocity(pull:GetNormalized() * 180)
                 end
-            end
-        end)
-
-        timer.Simple(15, function()
-            if IsValid(nova) then
-                nova:Remove()
             end
         end)
 
