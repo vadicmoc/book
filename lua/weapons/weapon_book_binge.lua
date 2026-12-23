@@ -483,17 +483,23 @@ if SERVER then
             return (at == 2 or at == 3) and (tt == 2 or tt == 3) and at ~= tt
         end
 
-        -- Крипы/NextBot/NPC
+        -- NPC, NextBot и существа режима. Нейтральные существа
+        -- должны давать еду и вне DotA-режима, где Team() игрока обычно 0.
+        if not target:IsNPC() and not target:IsNextBot() and target.CreepClass == nil then
+            return false
+        end
+
         local tTeam = target.TeamIdAssign
         if tTeam == nil and target.GetTeamId then
             tTeam = target:GetTeamId()
         end
 
         local aTeam = attacker:Team()
-        if aTeam ~= 2 and aTeam ~= 3 then return false end
 
-        -- Своих не бьём
-        if tTeam ~= nil and tTeam ~= 0 and tTeam == aTeam then
+        -- Не выдаём еду за союзных существ, если обе стороны имеют команды.
+        if tTeam ~= nil and tTeam ~= 0
+            and aTeam ~= nil and aTeam ~= 0
+            and tTeam == aTeam then
             return false
         end
 
@@ -511,8 +517,8 @@ if SERVER then
         if not IsBingeInflictor(inflictor) then return end
         if not CanDropFoodFrom(attacker, target) then return end
 
-        -- 33% шанс, как было
-        if math.random() > 0.33 then return end
+        -- 50% chance, matching the weapon's passive description.
+        if math.random() > 0.5 then return end
 
         local wpn = attacker:GetActiveWeapon()
         if not IsValid(wpn) or not wpn.FoodWeapons or #wpn.FoodWeapons == 0 then
