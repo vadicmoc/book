@@ -126,6 +126,21 @@ if SERVER then
             star:SetColor(Color(255, 220, 100))
             star:SetRenderMode(RENDERMODE_TRANSALPHA)
             star:Spawn()
+
+            -- Bright golden trail follows each star as it falls.
+            util.SpriteTrail(
+                star,
+                0,
+                Color(255, 175, 55),
+                true,
+                22,
+                0,
+                0.4,
+                1 / 22,
+                "trails/laser"
+            )
+
+            star:EmitSound("weapons/physcannon/superphys_launch1.wav", 75, math.random(105, 120))
             star:SetMoveType(MOVETYPE_FLY)
             star:SetLocalVelocity(Vector(0, 0, -1350))
             star:Fire("Kill", "", 0.65)
@@ -144,6 +159,7 @@ if SERVER then
             util.Effect("cball_explode", effect, true, true)
             util.Effect("ManhackSparks", effect, true, true)
 
+            target:EmitSound("ambient/explosions/explode_4.wav", 85, math.random(115, 130))
             DealStarDamage(owner, weapon, target, damage)
 
             if IsValid(star) then star:Remove() end
