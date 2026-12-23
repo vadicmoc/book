@@ -3,22 +3,26 @@ if SERVER then
 
     local function SendEffectsToPlayer(ply)
         local effects = ply.ActiveBookEffects or {}
+        local payload = {}
+
+        for id, data in pairs(effects) do
+            local col = data.color or Color(80, 160, 255, 255)
+
+            payload[id] = {
+                name = data.name or "Effect",
+                duration = tonumber(data.duration) or 5,
+                endTime = tonumber(data.endTime) or 0,
+                color = {
+                    r = col.r,
+                    g = col.g,
+                    b = col.b,
+                    a = col.a
+                }
+            }
+        end
 
         net.Start("BookEffectUpdate")
-            net.WriteUInt(table.Count(effects), 16)
-
-            for id, data in pairs(effects) do
-                net.WriteString(id)
-                net.WriteString(data.name or "")
-                net.WriteFloat(data.endTime or 0)
-                net.WriteFloat(data.duration or 5)
-
-                local col = data.color or Color(80, 160, 255)
-                net.WriteUInt(col.r, 8)
-                net.WriteUInt(col.g, 8)
-                net.WriteUInt(col.b, 8)
-                net.WriteUInt(col.a, 8)
-            end
+            net.WriteTable(payload)
         net.Send(ply)
     end
 
@@ -32,7 +36,7 @@ if SERVER then
             duration = 5
         end
 
-        color = color or Color(80, 160, 255)
+        color = color or Color(80, 160, 255, 255)
 
         ply.ActiveBookEffects[id] = {
             name = name or "Effect",
