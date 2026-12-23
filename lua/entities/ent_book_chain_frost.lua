@@ -123,7 +123,8 @@ function ENT:HitTarget(target)
         AddIceDamage(target, damage)
     end
 
-    self:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 75, 125)
+    self:EmitSound("physics/glass/glass_impact_bullet4.wav", 78, math.random(115, 135))
+    self:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 65, 145)
     local effect = EffectData()
     effect:SetOrigin(impactPos)
     effect:SetScale(0.7)
@@ -149,6 +150,13 @@ function ENT:HitTarget(target)
         self.NextSearch = CurTime() + 0.1
     else
         self:Remove()
+    end
+end
+
+
+function ENT:OnRemove()
+    if SERVER then
+        self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 75, 130)
     end
 end
 
