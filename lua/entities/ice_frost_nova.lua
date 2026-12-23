@@ -1,0 +1,179 @@
+AddCSLuaFile()
+
+ENT.Type = "anim"
+ENT.Base = "base_anim"
+ENT.PrintName = "Frost Nova"
+ENT.Spawnable = false
+ENT.AdminOnly = false
+
+local ORB_MODEL = "models/hunter/misc/sphere075x075.mdl"
+
+local function IsNovaEnemy(ent, owner)
+    if not IsValid(ent) or ent == owner or not IsValid(owner) then return false end
+
+    if ent:IsPlayer() then
+        if not ent:Alive() then return false end
+
+        local ownerTeam = owner:Team()
+        local targetTeam = ent:Team()
+        return ownerTeam == 0 or targetTeam == 0 or targetTeam ~= ownerTeam
+    end
+
+    if ent.CreepClass ~= nil then
+        local creepTeam = tonumber(ent.TeamIdAssign) or 0
+        return ent:Health() > 0 and (creepTeam == 0 or creepTeam ~= owner:Team())
+    end
+
+    if ent:IsNPC() then
+        return ent:Health() > 0
+    end
+
+    return false
+end
+
+if SERVER then
+    function ENT:Initialize()
+        self:SetModel(ORB_MODEL)
+        self:SetMaterial("models/debug/debugwhite")
+        self:SetColor(Color(155, 225, 255, 255))
+        self:SetRenderMode(RENDERMODE_TRANSCOLOR)
+
+        self:SetMoveType(MOVETYPE_NONE)
+        self:SetSolid(SOLID_BBOX)
+        self:SetCollisionBounds(Vector(-36, -36, -36), Vector(36, 36, 36))
+        self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+        self:SetTakeDamage(DAMAGE_YES)
+
+        self.NovaRadius = self.NovaRadius or 800
+        self.NovaDamage = self.NovaDamage or 12
+        self.NovaInterval = self.NovaInterval or 1.25
+        self.NovaDuration = self.NovaDuration or 15
+        self.NovaHealth = self.NovaHealth or 200
+        self.NovaPullForce = self.NovaPullForce or 180
+        self.NovaBreakRadius = self.NovaBreakRadius or 150
+        self.NovaBreakForce = self.NovaBreakForce or 650
+
+        self.NovaEndTime = CurTime() + self.NovaDuration
+        self.NovaNextTick = CurTime() + self.NovaInterval
+        self:SetHealth(self.NovaHealth)
+        self:SetMaxHealth(self.NovaHealth)
+    end
+
+    function ENT:DealDamage(target, amount)
+        local owner = self.NovaOwner
+        if not IsNovaEnemy(target, owner) then return end
+
+        local weapon = self.NovaWeapon
+        local dmg = DamageInfo()
+        dmg:SetDamage(amount)
+        dmg:SetDamageType(DMG_SLASH)
+        dmg:SetAttacker(IsValid(owner) and owner or game.GetWorld())
+        dmg:SetInflictor(IsValid(weapon) and weapon or (IsValid(owner) and owner or game.GetWorld()))
+        dmg:SetDamagePosition(target:WorldSpaceCenter())
+
+        if LOTB_SetDamageType and LOTB_DAMAGE_TYPES then
+            LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL)
+        end
+
+        target:TakeDamageInfo(dmg)
+
+        if IsValid(target) and AddIceDamage then
+            AddIceDamage(target, amount)
+        end
+    end
+
+    function ENT:Burst()
+        if self.NovaBurstDone then return end
+        self.NovaBurstDone = true
+
+        local owner = self.NovaOwner
+        local origin = self:GetPos()
+        local effect = EffectData()
+        effect:SetOrigin(origin)
+        effect:SetScale(1.5)
+        util.Effect("GlassImpact", effect, true, true)
+        util.Effect("cball_explode", effect, true, true)
+        self:EmitSound("physics/glass/glass_impact_bullet4.wav", 85, 75)
+
+        for _, ent in ipairs(ents.FindInSphere(origin, self.NovaBreakRadius)) do
+            if not IsNovaEnemy(ent, owner) then continue end
+
+            self:DealDamage(ent, self.NovaDamage)
+            if not IsValid(ent) then continue end
+
+            local direction = (ent:WorldSpaceCenter() - origin):GetNormalized()
+            if direction:LengthSqr() == 0 then direction = Vector(0, 0, 1) end
+            if ent.SetVelocity then
+                ent:SetVelocity(direction * self.NovaBreakForce + Vector(0, 0, 180))
+            end
+        end
+
+        self:Remove()
+    end
+
+    function ENT:OnTakeDamage(dmg)
+        if self.NovaBurstDone then return end
+
+        self.NovaHealth = self.NovaHealth - math.max(dmg:GetDamage(), 0)
+        self:SetHealth(math.max(self.NovaHealth, 0))
+
+        if self.NovaHealth <= 0 then
+            self:Burst()
+        end
+    end
+
+    function ENT:Think()
+        local now = CurTime()
+
+        if now >= self.NovaEndTime then
+            self:Remove()
+            return
+        end
+
+        if now >= self.NovaNextTick then
+            self.NovaNextTick = now + self.NovaInterval
+
+            for _, target in ipairs(ents.FindInSphere(self:GetPos(), self.NovaRadius)) do
+                if not IsNovaEnemy(target, self.NovaOwner) then continue end
+
+                self:DealDamage(target, self.NovaDamage)
+                if not IsValid(target) then continue end
+
+                local pull = self:GetPos() - target:WorldSpaceCenter()
+                pull.z = 0
+                if pull:LengthSqr() > 1 and target.SetVelocity then
+                    target:SetVelocity(pull:GetNormalized() * self.NovaPullForce)
+                end
+            end
+        end
+
+        self:NextThink(now + 0.1)
+        return true
+    end
+end
+
+if CLIENT then
+    function ENT:Think()
+        local now = CurTime()
+        self:SetRenderAngles(Angle(now * 25 % 360, now * 35 % 360, now * 20 % 360))
+
+        local light = DynamicLight(self:EntIndex())
+        if light then
+            light.pos = self:GetPos()
+            light.r = 155
+            light.g = 225
+            light.b = 255
+            light.brightness = 1.5
+            light.Size = 150
+            light.Decay = 500
+            light.DieTime = now + 0.1
+        end
+
+        self:NextThink(now)
+        return true
+    end
+
+    function ENT:Draw()
+        self:DrawModel()
+    end
+end
