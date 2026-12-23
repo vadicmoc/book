@@ -195,14 +195,97 @@ function ENT:Think()
         end
     end
 
-    if now >= self.NextParticle then
-        self.NextParticle = now + 0.04
-        local effect = EffectData()
-        effect:SetOrigin(self:GetPos())
-        effect:SetScale(0.35)
-        util.Effect("cball_bounce", effect, true, true)
-    end
-
     self:NextThink(now)
     return true
+end
+
+if CLIENT then
+    function ENT:Think()
+        local now = CurTime()
+        local pos = self:GetPos()
+        local emitter = ParticleEmitter(pos)
+
+        if emitter then
+            local forward = self:GetVelocity()
+            if forward:LengthSqr() < 1 then
+                forward = self:GetForward()
+            else
+                forward:Normalize()
+            end
+
+            local right = forward:Angle():Right()
+            local up = forward:Angle():Up()
+
+            -- Bright, compact core glow.
+            local core = emitter:Add("sprites/light_glow02_add", pos)
+            if core then
+                core:SetVelocity(VectorRand() * 8)
+                core:SetDieTime(0.09)
+                core:SetStartAlpha(255)
+                core:SetEndAlpha(180)
+                core:SetStartSize(25)
+                core:SetEndSize(19)
+                core:SetColor(185, 235, 255)
+                core:SetLighting(false)
+            end
+
+            -- Small icy motes stream behind the projectile.
+            for i = 1, 4 do
+                local offset = -forward * math.Rand(3, 15) + VectorRand() * 5
+                local particle = emitter:Add("effects/blueflare1", pos + offset)
+                if particle then
+                    particle:SetVelocity(-forward * math.Rand(25, 85) + VectorRand() * 22)
+                    particle:SetDieTime(math.Rand(0.18, 0.34))
+                    particle:SetStartAlpha(math.Rand(180, 240))
+                    particle:SetEndAlpha(0)
+                    particle:SetStartSize(math.Rand(5, 10))
+                    particle:SetEndSize(0)
+                    particle:SetRoll(math.Rand(0, 360))
+                    particle:SetRollDelta(math.Rand(-5, 5))
+                    particle:SetColor(145, 215, 255)
+                    particle:SetAirResistance(80)
+                    particle:SetGravity(Vector(0, 0, 12))
+                    particle:SetLighting(false)
+                end
+            end
+
+            -- Three orbiting streaks give the orb a swirling frost shell.
+            for i = 1, 3 do
+                local phase = now * 9 + i * (math.pi * 2 / 3)
+                local radial = right * math.cos(phase) + up * math.sin(phase)
+                local particle = emitter:Add("sprites/light_glow02_add", pos + radial * 12)
+                if particle then
+                    particle:SetVelocity(radial * 18 - forward * 20)
+                    particle:SetDieTime(0.16)
+                    particle:SetStartAlpha(220)
+                    particle:SetEndAlpha(0)
+                    particle:SetStartSize(8)
+                    particle:SetEndSize(1)
+                    particle:SetColor(205, 245, 255)
+                    particle:SetLighting(false)
+                end
+            end
+
+            emitter:Finish()
+        end
+
+        local light = DynamicLight(self:EntIndex())
+        if light then
+            light.pos = pos
+            light.r = 115
+            light.g = 205
+            light.b = 255
+            light.brightness = 2.2
+            light.Size = 145
+            light.Decay = 900
+            light.DieTime = now + 0.1
+        end
+
+        self:NextThink(now)
+        return true
+    end
+
+    function ENT:Draw()
+        self:DrawModel()
+    end
 end
