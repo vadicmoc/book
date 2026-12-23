@@ -340,8 +340,7 @@ if SERVER then
 
         self.State = "charging"
         self.StateStart = now
-        self.NextAbility = now + self.Cooldown
-        ply._GlimmerCapeNextAbility = self.NextAbility
+        -- Cooldown is committed only after the cast successfully finishes.
         self:SyncState()
 
         self:SetEffect(target, isAlly and "Glimmer (Ally Charging)" or "Glimmer (Charging)",
@@ -464,8 +463,11 @@ if SERVER then
             if elapsed >= self.ChargeTime and IsValid(target) then
                 self.State = "invisible"
                 self.StateStart = now
+                self.NextAbility = now + self.Cooldown
+                ply._GlimmerCapeNextAbility = self.NextAbility
                 ApplyAlpha(target, origRef, self.InvisAlpha)
                 self:SyncState()
+                self:UpdateCooldownEffect()
 
                 target._GlimmerMagicShield = 60
                 target._GlimmerMagicShieldUntil = now + self.InvisDuration
