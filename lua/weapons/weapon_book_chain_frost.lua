@@ -22,6 +22,7 @@ SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 
 SWEP.ManaCost = 12
+SWEP.Primary.DefaultClip = 12
 SWEP.Cooldown = 12
 SWEP.ChainRadius = 450
 SWEP.ChainSpeed = 300
