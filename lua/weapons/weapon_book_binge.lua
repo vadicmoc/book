@@ -552,7 +552,7 @@ if SERVER then
     hook.Add("PlayerCanPickupWeapon", "BookFood_StackPickup", function(ply, wep)
         if not IsValid(ply) or not IsValid(wep) then return end
         local stored = weapons.GetStored(wep:GetClass())
-        if not stored or stored.Base ~= "weapon_book_food" then return end
+        if not stored or stored.Food_Heal == nil then return end
 
         local existing = ply:GetWeapon(wep:GetClass())
         if not IsValid(existing) then return end
