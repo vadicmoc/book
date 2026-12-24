@@ -13,6 +13,7 @@ ENT.AdminOnly = false
 ENT.Category = "Fire Staff"
 
 local SMOKE_MAT = "particle/particle_smokegrenade"
+local FIRE_GLOW = Material("sprites/light_glow02_add")
 
 local function SpawnSmoke(pos, duration, size, color, rate)
     if CLIENT then return end
@@ -106,7 +107,7 @@ function ENT:Draw()
 
     local pos = self:GetPos()
     local pulse = 1 + math.sin(CurTime() * 18) * 0.12
-    render.SetMaterial(Material("sprites/light_glow02_add"))
+    render.SetMaterial(FIRE_GLOW)
     render.DrawSprite(pos, 76 * pulse, 76 * pulse, Color(255, 95, 20, 230))
     render.DrawSprite(pos, 48 * pulse, 48 * pulse, Color(255, 205, 70, 255))
     render.DrawSprite(pos, 23 * pulse, 23 * pulse, Color(255, 250, 205, 255))
@@ -127,7 +128,7 @@ function ENT:Think()
             dlight.DieTime = CurTime() + 0.1
         end
 
-        if IsValid(self.FireEmitter) and CurTime() >= (self.NextFireParticle or 0) then
+        if self.FireEmitter and CurTime() >= (self.NextFireParticle or 0) then
             self.NextFireParticle = CurTime() + 0.012
             local back = self.Dir and -self.Dir or -self:GetForward()
             local p = self.FireEmitter:Add("sprites/light_glow02_add", pos + VectorRand() * 5)
@@ -203,7 +204,7 @@ function ENT:Think()
 end
 
 function ENT:OnRemove()
-    if CLIENT and IsValid(self.FireEmitter) then
+    if CLIENT and self.FireEmitter then
         self.FireEmitter:Finish()
     end
 end
