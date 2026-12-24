@@ -69,7 +69,7 @@ function ENT:Initialize()
     self.NextParticle = 0
     self.BounceDelay = 0.1
     self.DieTime = CurTime() + 45
-    self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 70, 145)
+    self:EmitSound("weapons/chainfrost_shot.ogg", 70, 145)
 end
 
 function ENT:FindNextTarget(origin, excludeTarget)
@@ -124,8 +124,7 @@ function ENT:HitTarget(target)
         AddIceDamage(target, damage)
     end
 
-    self:EmitSound("physics/glass/glass_impact_bullet4.wav", 78, math.random(115, 135))
-    self:EmitSound("weapons/iceaxe/iceaxe_swing1.wav", 65, 145)
+    self:EmitSound("weapons/chainfrost_bounce.ogg", 78, math.random(115, 135))
     local effect = EffectData()
     effect:SetOrigin(impactPos)
     effect:SetScale(0.7)
@@ -159,7 +158,7 @@ end
 
 function ENT:OnRemove()
     if SERVER then
-        self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 75, 130)
+        self:EmitSound("weapons/chainfrost_destroy.ogg", 75, 130)
     end
 end
 
