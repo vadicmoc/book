@@ -96,7 +96,7 @@ SWEP.Abilities = {
 }
 
 SWEP.AbilityCooldowns = {
-    ["Fireball"] = 3,
+    ["Fireball"] = 0,
     ["Flame Guard"] = 12,
     ["Pyroblast"] = 12,
     ["Flamestrike"] = 6,
@@ -104,7 +104,7 @@ SWEP.AbilityCooldowns = {
 }
 
 SWEP.ManaCost = {
-    ["Fireball"] = 4,
+    ["Fireball"] = 2,
     ["Flame Guard"] = 5,
     ["Pyroblast"] = 3,
     ["Flamestrike"] = 6,
@@ -271,13 +271,43 @@ end
 end
 
 -- ===== RMB: КАСТ =====
+SWEP.FireballInterval = 0.35
+
+function SWEP:FireFireballShot(ply)
+    if not SERVER or not IsValid(ply) or not ply:Alive() then return false end
+    if ply:GetAmmoCount("book_mana") < 2 then return false end
+
+    local ent = ents.Create("fire_fireball")
+    if not IsValid(ent) then return false end
+
+    ply:RemoveAmmo(2, "book_mana")
+    ent.Dir = ply:GetAimVector():GetNormalized()
+    ent:SetPos(ply:GetShootPos() + ent.Dir * 20)
+    ent:SetAngles(ent.Dir:Angle())
+    ent:SetOwner(ply)
+    ent:Spawn()
+
+    ply:SetAnimation(PLAYER_ATTACK1)
+    self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
+    ply:EmitSound("weapons/deathknight_deathpactcaster.ogg", 100, 110)
+    ply:ViewPunch(Angle(math.Rand(-2, 2), math.Rand(-2, 2), math.Rand(-2, 2)))
+    return true
+end
+
 function SWEP:SecondaryAttack()
     if not IsFirstTimePredicted() then return end
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
-    self:SetNextSecondaryFire(CurTime() + 1)
+
     local ability = self.Abilities[self.SelectedAbility]
-    if SERVER then self:UseAbility(ability) end
+    if SERVER and ability == "Fireball" then
+        self.FireballChanneling = true
+        self.NextFireballShot = CurTime()
+    elseif SERVER then
+        self:UseAbility(ability)
+    end
+
+    self:SetNextSecondaryFire(CurTime() + 0.1)
 end
 
 function SWEP:CanUseAbility(name)
@@ -316,21 +346,7 @@ function SWEP:UseAbility(name)
     self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
 
     if name == "Fireball" then
-        if SERVER then
-            local ent = ents.Create("fire_fireball")
-            if not IsValid(ent) then return end
-            ent.Dir = ply:GetAimVector():GetNormalized()
-            ent:SetPos(ply:GetShootPos() + ent.Dir * 20)
-            ent:SetAngles(ent.Dir:Angle())
-            ent:SetOwner(ply)
-            ent:Spawn()
-        end
-        ply:EmitSound("weapons/deathknight_deathpactcaster.ogg", 100, 110)
-        ply:ViewPunch(Angle(math.Rand(-15,15), math.Rand(-15,15), math.Rand(-15,15)))
-        ApplyBookEffect(ply, "fire1", "Fireball Cooldown", 3, Color(255,150,80,255))
-        timer.Simple(3, function()
-            if IsValid(ply) then RemoveBookEffect(ply, "fire1") end
-        end)
+        -- Fireball is now cast continuously while RMB is held.
 
     elseif name == "Flame Guard" then
         if SERVER then
@@ -480,6 +496,21 @@ end
 -- ===== THINK =====
 function SWEP:Think()
     local ply = self:GetOwner()
+
+    if SERVER and self.FireballChanneling then
+        if not IsValid(ply) or not ply:Alive() or ply:GetActiveWeapon() ~= self
+            or self.Abilities[self.SelectedAbility] ~= "Fireball"
+            or not ply:KeyDown(IN_ATTACK2) then
+            self.FireballChanneling = false
+        elseif CurTime() >= (self.NextFireballShot or 0) then
+            if self:FireFireballShot(ply) then
+                self.NextFireballShot = CurTime() + self.FireballInterval
+            else
+                self.FireballChanneling = false
+            end
+        end
+    end
+
     if CLIENT and IsValid(ply) and ply.FireGuardUntil and ply.FireGuardUntil > CurTime() then
         local dlight = DynamicLight(ply:EntIndex())
         if dlight then
