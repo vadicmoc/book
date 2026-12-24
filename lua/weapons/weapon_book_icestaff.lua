@@ -105,7 +105,7 @@ SWEP.Abilities = {
 }
 
 SWEP.AbilityCooldowns = {
-    ["Ice Bolt"]   = 5,
+    ["Ice Bolt"]   = 0,
     ["Ice Shield"] = 15,
     ["Avalanche"]  = 16,
     ["Whirlwind"]  = 12,
@@ -113,7 +113,7 @@ SWEP.AbilityCooldowns = {
 }
 
 SWEP.ManaCost = {
-    ["Ice Bolt"]   = 4,
+    ["Ice Bolt"]   = 2,
     ["Ice Shield"] = 5,
     ["Avalanche"]  = 6,
     ["Whirlwind"]  = 6,
@@ -199,13 +199,47 @@ end
 end
 
 -- ===== RMB: КАСТ =====
+SWEP.IceBoltInterval = 0.2
+
+function SWEP:FireIceBoltShot(ply)
+    if not SERVER or not IsValid(ply) or not ply:Alive() then return false end
+    if ply:GetAmmoCount("book_mana") < 2 then return false end
+
+    local ent = ents.Create("ice_shard")
+    if not IsValid(ent) then return false end
+
+    ply:RemoveAmmo(2, "book_mana")
+    local aim = ply:GetAimVector()
+    ent:SetPos(ply:GetShootPos() + aim * 30)
+    ent:SetOwner(ply)
+    ent:Spawn()
+    ent.DieTime = CurTime() + 3
+    ent.IsIceBolt = true
+    local phys = ent:GetPhysicsObject()
+    if IsValid(phys) then
+        phys:SetVelocity(aim * 9000)
+    end
+
+    ply:SetAnimation(PLAYER_ATTACK1)
+    self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
+    ply:EmitSound("menus/ice" .. math.random(1, 3) .. ".ogg", 100, 100)
+    return true
+end
+
 function SWEP:SecondaryAttack()
     if not IsFirstTimePredicted() then return end
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
-    self:SetNextSecondaryFire(CurTime() + 1)
+
     local ability = self.Abilities[self.SelectedAbility]
-    if SERVER then self:UseAbility(ability) end
+    if SERVER and ability == "Ice Bolt" then
+        self.IceBoltChanneling = true
+        self.NextIceBoltShot = CurTime()
+    elseif SERVER then
+        self:UseAbility(ability)
+    end
+
+    self:SetNextSecondaryFire(CurTime() + 0.1)
 end
 
 function SWEP:CanUseAbility(name)
@@ -244,31 +278,7 @@ function SWEP:UseAbility(name)
     self.IdleTimer = CurTime() + ply:GetViewModel():SequenceDuration()
 
     if name == "Ice Bolt" then
-        if SERVER then
-                ply:EmitSound("menus/ice" .. math.random(1, 3) .. ".ogg", 100, 100)
-
-            for i = 1, 3 do
-                timer.Simple((i - 1) * 0.33, function()
-                    if not IsValid(ply) or not ply:Alive() then return end
-                    local ent = ents.Create("ice_shard")
-                    if not IsValid(ent) then return end
-                    local aim = ply:GetAimVector()
-                    ent:SetPos(ply:GetShootPos() + aim * 30)
-                    ent:SetOwner(ply)
-                    ent:Spawn()
-                    ent.DieTime = CurTime() + 3
-                    ent.IsIceBolt = true   -- для трейла
-                    local phys = ent:GetPhysicsObject()
-                    if IsValid(phys) then
-                        phys:SetVelocity(aim * 9000)
-                    end
-                end)
-            end
-        end
-        ApplyBookEffect(ply, "ice1", "Ice Bolt Cooldown", 5, Color(120,200,255,255))
-        timer.Simple(5, function()
-            if IsValid(ply) then RemoveBookEffect(ply, "ice1") end
-        end)
+        -- Ice Bolt is now cast continuously while RMB is held.
 
     elseif name == "Ice Shield" then
         if SERVER then
@@ -397,6 +407,21 @@ end
 -- ===== THINK =====
 function SWEP:Think()
     local ply = self:GetOwner()
+
+    if SERVER and self.IceBoltChanneling then
+        if not IsValid(ply) or not ply:Alive() or ply:GetActiveWeapon() ~= self
+            or self.Abilities[self.SelectedAbility] ~= "Ice Bolt"
+            or not ply:KeyDown(IN_ATTACK2) then
+            self.IceBoltChanneling = false
+        elseif CurTime() >= (self.NextIceBoltShot or 0) then
+            if self:FireIceBoltShot(ply) then
+                self.NextIceBoltShot = CurTime() + self.IceBoltInterval
+            else
+                self.IceBoltChanneling = false
+            end
+        end
+    end
+
     if CLIENT and IsValid(ply) and ply._IceShield and IsValid(ply._IceShield) then
         local dlight = DynamicLight(ply:EntIndex())
         if dlight then
