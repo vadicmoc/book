@@ -358,14 +358,22 @@ function SWEP:UseAbility(name)
         if SERVER then
             local eyePos = ply:GetShootPos()
             local aim = ply:GetAimVector()
-            local tr = util.TraceLine({
-                start  = eyePos,
-                endpos = eyePos + aim * 900,
-                filter = ply,
-                mask   = MASK_SHOT,
-            })
-            local target = tr.Entity
-            if not target:IsPlayer() or target:IsNPC() or (target.IsNextBot and target:IsNextBot()) then
+            local target
+
+            -- При взгляде под ноги вихрь поднимает самого владельца.
+            if aim.z < -0.5 then
+                target = ply
+            else
+                local tr = util.TraceLine({
+                    start  = eyePos,
+                    endpos = eyePos + aim * 900,
+                    filter = ply,
+                    mask   = MASK_SHOT,
+                })
+                target = tr.Entity
+            end
+
+            if not IsValid(target) or not target:IsPlayer() or not target:Alive() then
                 ply:ChatPrint("No enemy in sight.")
                 -- возвращаем ману и КД, т.к. промах
                 ply:SetAmmo(ply:GetAmmoCount("book_mana") + (self.ManaCost["Whirlwind"] or 0), "book_mana")
@@ -383,7 +391,7 @@ function SWEP:UseAbility(name)
             target:SetNWBool("BookDota_Stunned", true)
             AddDirectFrostStack(target, 25)
             IceBurst(target:GetPos(), 2)
-                ply:EmitSound("menus/ice" .. math.random(1, 3) .. ".ogg", 100, 100)
+            ply:EmitSound("menus/ice" .. math.random(1, 3) .. ".ogg", 100, 100)
 
         end
         ApplyBookEffect(ply, "ice4", "Whirlwind Cooldown", 12, Color(120,200,255,255))
