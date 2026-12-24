@@ -4,7 +4,7 @@ end
 
 SWEP.Base = "weapon_book_base"
 SWEP.PrintName = "Book of Starfall"
-SWEP.Category = "Library of the Banished"
+SWEP.Category = "Combat"
 SWEP.SubCategory = "Artifacts"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
