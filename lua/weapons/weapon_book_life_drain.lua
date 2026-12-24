@@ -247,7 +247,7 @@ function SWEP:PrimaryAttack()
         owner:RemoveAmmo(self.ManaCost, "book_mana")
         LOTB_StartLifeDrainLink(owner, target, self)
         owner.LifeDrainNextUse = CurTime() + self.DrainCooldown
-        owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 90)
+        owner:EmitSound("weapons/lifedrain_cast.ogg", 75, 90)
     end
 
     self:SetNextPrimaryFire(CurTime() + self.DrainCooldown)
