@@ -13,6 +13,29 @@ SWEP.PrintName = "'Winter's Grasp' Ice Staff"
 SWEP.Category = "Library of the Banished"
 SWEP.SubCategory = "Ranged"
 
+local function IsValidTarget(ent, self)
+    if not IsValid(ent) then return false end
+    if ent == self:GetOwner() then return false end
+    if ent:IsWorld() then return false end
+
+    if ent:IsPlayer() then return ent:Alive() end
+
+    if ent:IsNPC() or (ent.IsNextBot and ent:IsNextBot()) then
+        return not (ent.Health and ent:Health() <= 0)
+    end
+
+    if ent.TeamIdAssign ~= nil or (ent.GetTeamId and ent:GetTeamId()) then
+        return not (ent.Health and ent:Health() <= 0)
+    end
+
+    if ent.Health and ent:Health() > 0 then
+        return true
+    end
+
+    return false
+end
+
+
 SWEP.HoldType = "melee2"
 SWEP.ViewModelFOV = 70
 SWEP.ViewModelFlip = false
