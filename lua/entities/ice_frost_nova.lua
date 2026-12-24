@@ -100,8 +100,6 @@ if SERVER then
         effect:SetScale(1.5)
         util.Effect("GlassImpact", effect, true, true)
         util.Effect("cball_explode", effect, true, true)
-        self:EmitSound("weapons/frostnova_destroy.ogg", 85, 75)
-
         for _, ent in ipairs(ents.FindInSphere(origin, self.NovaBreakRadius)) do
             if not IsNovaEnemy(ent, owner) then continue end
 
