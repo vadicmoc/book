@@ -294,7 +294,7 @@ end
 end
 
 -- ===== RMB: КАСТ =====
-SWEP.FireballInterval = 0.35
+SWEP.FireballInterval = 0.7
 
 function SWEP:FireFireballShot(ply)
     if not SERVER or not IsValid(ply) or not ply:Alive() then return false end
