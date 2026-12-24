@@ -222,7 +222,7 @@ end
 end
 
 -- ===== RMB: КАСТ =====
-SWEP.IceBoltInterval = 0.2
+SWEP.IceBoltInterval = 0.4
 
 function SWEP:FireIceBoltShot(ply)
     if not SERVER or not IsValid(ply) or not ply:Alive() then return false end
@@ -240,6 +240,7 @@ function SWEP:FireIceBoltShot(ply)
     ent.IsIceBolt = true
     local phys = ent:GetPhysicsObject()
     if IsValid(phys) then
+        phys:EnableGravity(false)
         phys:SetVelocity(aim * 9000)
     end
 
