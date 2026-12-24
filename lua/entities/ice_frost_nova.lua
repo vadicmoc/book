@@ -63,7 +63,7 @@ if SERVER then
         self:SetNWFloat("NovaFlashUntil", 0)
         self:SetHealth(self.NovaHealth)
         self:SetMaxHealth(self.NovaHealth)
-        self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 85, 115)
+        self:EmitSound("weapons/frostnova_spawn.ogg", 85, 115)
     end
 
     function ENT:DealDamage(target, amount)
@@ -100,7 +100,7 @@ if SERVER then
         effect:SetScale(1.5)
         util.Effect("GlassImpact", effect, true, true)
         util.Effect("cball_explode", effect, true, true)
-        self:EmitSound("physics/glass/glass_impact_bullet4.wav", 85, 75)
+        self:EmitSound("weapons/frostnova_destroy.ogg", 85, 75)
 
         for _, ent in ipairs(ents.FindInSphere(origin, self.NovaBreakRadius)) do
             if not IsNovaEnemy(ent, owner) then continue end
@@ -119,6 +119,7 @@ if SERVER then
     end
 
     function ENT:OnRemove()
+        self:EmitSound("weapons/frostnova_destroy.ogg", 85, 100)
         local owner = self.NovaOwner
         if IsValid(owner) and owner:IsPlayer() then
             RemoveBookEffect(owner, "frost_nova_duration")
@@ -159,7 +160,7 @@ if SERVER then
         if now >= self.NovaNextTick then
             self.NovaNextTick = now + self.NovaInterval
             self:SetNWFloat("NovaFlashUntil", now + 0.35)
-            self:EmitSound("weapons/physcannon/superphys_small_zap1.wav", 75, 125)
+            self:EmitSound("weapons/frostnova_interval.ogg", 75, 125)
 
             local effect = EffectData()
             effect:SetOrigin(self:GetPos())
