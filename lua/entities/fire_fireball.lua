@@ -76,7 +76,8 @@ end
 function ENT:Initialize()
     self:SetModel("models/hunter/misc/sphere025x025.mdl")
     self:SetMaterial("models/weapons/v_slam/new light1")
-    self:SetColor(Color(255, 224, 0, 255))
+    self:SetRenderMode(RENDERMODE_TRANSALPHA)
+    self:SetColor(Color(255, 255, 255, 0))
     self:SetModelScale(1, 0)
 
     self:PhysicsInit(SOLID_NONE)
@@ -103,8 +104,7 @@ function ENT:Initialize()
 end
 
 function ENT:Draw()
-    self:DrawModel()
-
+    -- Сам prop полностью прозрачен; отображается только процедурный огненный эффект.
     local pos = self:GetPos()
     local pulse = 1 + math.sin(CurTime() * 18) * 0.12
     render.SetMaterial(FIRE_GLOW)
