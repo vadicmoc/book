@@ -6,8 +6,8 @@ end
 
 SWEP.Base = "weapon_book_base"
 SWEP.PrintName = "Book of Life Drain"
-SWEP.Category = "Library of the Banished"
-SWEP.SubCategory = "Support"
+SWEP.Category = "Combat"
+SWEP.SubCategory = "Artifacts"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
@@ -310,18 +310,18 @@ if CLIENT then
             render.DrawBeam(startPos + right * wave, endPos + right * wave, 7 * pulse, now * 2, now * 2 + length / 65, color)
 
             render.SetMaterial(coreMaterial)
-            render.DrawBeam(startPos - right * wave * 0.45, endPos - right * wave * 0.45, 3.5 * pulse, now * 2.5, now * 2.5 + length / 55, Color(255, 175, 185, 255))
+            render.DrawBeam(startPos - right * wave * 0.45, endPos - right * wave * 0.45, 3.5 * pulse, now * 2.5, now * 2.5 + length / 55, Color(80, 255, 120, 255))
 
             render.SetMaterial(glowMaterial)
             render.DrawSprite(startPos, 18, 18, Color(255, 35, 65, 245))
-            render.DrawSprite(endPos, 24, 24, Color(255, 20, 50, 255))
+            render.DrawSprite(endPos, 24, 24, Color(70, 255, 100, 255))
 
             -- Moving bright pulses make the drain direction and active connection easy to read.
             for i = 0, 3 do
                 local fraction = (now * 0.75 + i * 0.25 + id * 0.07) % 1
                 local pulsePos = LerpVector(fraction, startPos, endPos)
                     + right * math.sin(now * 7 + i + id) * 3
-                render.DrawSprite(pulsePos, 10, 10, Color(255, 115, 135, 255))
+                render.DrawSprite(pulsePos, 10, 10, Color(100, 255, 135, 255))
             end
         end
     end)
