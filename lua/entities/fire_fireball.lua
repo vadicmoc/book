@@ -132,7 +132,7 @@ function ENT:Think()
             self:SetPos(endPos)
         else
             self:SetPos(tr.HitPos)
-            self:Explode()
+            self:Explode(tr.Entity)
             return
         end
     else
@@ -149,7 +149,7 @@ function ENT:Think()
     return true
 end
 
-function ENT:Explode()
+function ENT:Explode(directTarget)
     if self.Exploded then return end
     self.Exploded = true
 
@@ -161,7 +161,22 @@ function ENT:Explode()
 
     self:EmitSound("ambient/explosions/explode_4.wav", 100, 110)
 
+    local targets = {}
+    local added = {}
+
     for _, ent in ipairs(ents.FindInSphere(pos, 100)) do
+        if IsValid(ent) and not added[ent] then
+            targets[#targets + 1] = ent
+            added[ent] = true
+        end
+    end
+
+    if IsValid(directTarget) and not added[directTarget] then
+        targets[#targets + 1] = directTarget
+        added[directTarget] = true
+    end
+
+    for _, ent in ipairs(targets) do
         if not IsValid(ent) or ent == owner then continue end
         if ent:IsWorld() then continue end
 
@@ -179,7 +194,7 @@ function ENT:Explode()
         dmg:SetDamage(15)
         dmg:SetAttacker(IsValid(owner) and owner or self)
         dmg:SetInflictor(self)
-        dmg:SetDamageType(DMG_BURN)
+        dmg:SetDamageType(DMG_GENERIC)
         if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         dmg:SetDamagePosition(ent:WorldSpaceCenter())
         dmg:SetDamageForce((ent:WorldSpaceCenter() - pos):GetNormalized() * 400)
