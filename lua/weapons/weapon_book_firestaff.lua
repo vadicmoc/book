@@ -2,6 +2,7 @@
 if SERVER then
     AddCSLuaFile()
     include("weapon_book_base_melee.lua")
+    util.AddNetworkString("FireStaff_PyroblastFX")
 end
 
 SWEP.Base = "weapon_book_base_melee"
@@ -390,14 +391,24 @@ function SWEP:UseAbility(name)
             ply:SetMoveType(MOVETYPE_NONE)
             ply:SetAnimation(PLAYER_ATTACK1)
             ApplyBookEffect(ply, "fire3", "Pyroblast Charging", 1, Color(255,90,40,255))
-            SmokeBurst(ply:GetPos() + Vector(0, 0, 40), 2)
+            net.Start("FireStaff_PyroblastFX")
+                net.WriteUInt(0, 2)
+                net.WriteEntity(ply)
+                net.WriteVector(ply:GetPos() + Vector(0, 0, 40))
+            net.Broadcast()
 
             timer.Simple(1, function()
                 if not IsValid(ply) then return end
                 ply:SetMoveType(MOVETYPE_WALK)
                 RemoveBookEffect(ply, "fire3")
 
-                SmokeBurst(ply:GetPos() + Vector(0, 0, 40), 3)
+                local blastPos = ply:GetPos() + Vector(0, 0, 40)
+                net.Start("FireStaff_PyroblastFX")
+                    net.WriteUInt(1, 2)
+                    net.WriteEntity(ply)
+                    net.WriteVector(blastPos)
+                net.Broadcast()
+                SmokeBurst(blastPos, 3)
 
 for _, ent in ipairs(ents.FindInSphere(ply:GetPos(), 350)) do
     if not IsValidTarget(ent, self) then continue end
@@ -585,6 +596,136 @@ if SERVER then
                 attacker:TakeDamageInfo(burn)
                 if LOTB_MarkMagicalBurn then LOTB_MarkMagicalBurn(attacker, 1) end
                 attacker:Ignite(1, 0)
+            end
+        end
+    end)
+end
+
+-- ===== PYROBLAST VISUAL EFFECTS (CLIENT) =====
+if CLIENT then
+    local activePyroblast = {}
+    local fireMat = Material("sprites/fire1")
+    local glowMat = Material("sprites/light_glow02_add")
+
+    net.Receive("FireStaff_PyroblastFX", function()
+        local event = net.ReadUInt(2)
+        local owner = net.ReadEntity()
+        local pos = net.ReadVector()
+
+        if event == 0 then
+            if IsValid(owner) then
+                activePyroblast[owner] = {NextParticle = 0}
+            end
+            return
+        end
+
+        activePyroblast[owner] = nil
+
+        local emitter = ParticleEmitter(pos)
+        if not emitter then return end
+
+        for i = 1, 110 do
+            local angle = math.Rand(0, math.pi * 2)
+            local radius = math.Rand(8, 55)
+            local spawnPos = pos + Vector(math.cos(angle) * radius, math.sin(angle) * radius, math.Rand(-12, 45))
+            local particle = emitter:Add(i % 3 == 0 and "particle/particle_smokegrenade" or "effects/fire_cloud1", spawnPos)
+            if particle then
+                local direction = Vector(math.cos(angle), math.sin(angle), math.Rand(-0.15, 1.1)):GetNormalized()
+                particle:SetVelocity(direction * math.Rand(180, 650) + Vector(0, 0, math.Rand(80, 260)))
+                particle:SetDieTime(math.Rand(0.55, 1.25))
+                particle:SetStartAlpha(math.Rand(210, 255))
+                particle:SetEndAlpha(0)
+                particle:SetStartSize(math.Rand(35, 85))
+                particle:SetEndSize(math.Rand(100, 180))
+                particle:SetRoll(math.Rand(0, 360))
+                particle:SetRollDelta(math.Rand(-3, 3))
+                particle:SetColor(math.random(255, 255), math.random(75, 155), math.random(15, 45))
+                particle:SetAirResistance(180)
+                particle:SetGravity(Vector(0, 0, -180))
+            end
+        end
+
+        for i = 1, 55 do
+            local angle = math.Rand(0, math.pi * 2)
+            local direction = Vector(math.cos(angle), math.sin(angle), math.Rand(-0.35, 1.25)):GetNormalized()
+            local particle = emitter:Add("effects/yellowflare", pos + Vector(0, 0, 12))
+            if particle then
+                particle:SetVelocity(direction * math.Rand(350, 950))
+                particle:SetDieTime(math.Rand(0.25, 0.7))
+                particle:SetStartAlpha(255)
+                particle:SetEndAlpha(0)
+                particle:SetStartSize(math.Rand(5, 12))
+                particle:SetEndSize(0)
+                particle:SetColor(255, math.random(110, 210), 45)
+                particle:SetGravity(Vector(0, 0, -450))
+                particle:SetAirResistance(80)
+            end
+        end
+
+        emitter:Finish()
+
+        local dlight = DynamicLight(IsValid(owner) and owner:EntIndex() or 0)
+        if dlight then
+            dlight.pos = pos
+            dlight.r = 255
+            dlight.g = 105
+            dlight.b = 25
+            dlight.brightness = 8
+            dlight.Decay = 1800
+            dlight.Size = 650
+            dlight.DieTime = CurTime() + 0.45
+        end
+
+        util.ScreenShake(pos, 8, 180, 0.55, 700)
+    end)
+
+    hook.Add("Think", "FireStaff_PyroblastChargeFX", function()
+        local now = CurTime()
+        for owner, data in pairs(activePyroblast) do
+            if not IsValid(owner) or not owner:Alive() then
+                activePyroblast[owner] = nil
+                continue
+            end
+
+            if now < data.NextParticle then continue end
+            data.NextParticle = now + 0.025
+
+            local center = owner:WorldSpaceCenter()
+            local emitter = ParticleEmitter(center)
+            if not emitter then continue end
+
+            for i = 1, 4 do
+                local angle = math.Rand(0, math.pi * 2)
+                local radius = math.Rand(95, 175)
+                local spawnPos = center + Vector(math.cos(angle) * radius, math.sin(angle) * radius, math.Rand(-20, 85))
+                local particle = emitter:Add(i % 2 == 0 and "effects/fire_cloud1" or "sprites/fire1", spawnPos)
+                if particle then
+                    local toCenter = center - spawnPos
+                    particle:SetVelocity(toCenter * math.Rand(1.8, 2.8) + Vector(0, 0, math.Rand(35, 90)))
+                    particle:SetDieTime(math.Rand(0.35, 0.65))
+                    particle:SetStartAlpha(math.Rand(190, 255))
+                    particle:SetEndAlpha(0)
+                    particle:SetStartSize(math.Rand(14, 26))
+                    particle:SetEndSize(math.Rand(2, 8))
+                    particle:SetColor(255, math.random(85, 165), 25)
+                    particle:SetRoll(math.Rand(0, 360))
+                    particle:SetRollDelta(math.Rand(-5, 5))
+                    particle:SetAirResistance(35)
+                end
+            end
+
+            emitter:Finish()
+
+            local dlight = DynamicLight(owner:EntIndex())
+            if dlight then
+                dlight.pos = center
+                dlight.r = 255
+                dlight.g = 85
+                dlight.b = 15
+                dlight.brightness = 2.5
+                dlight.Decay = 700
+                dlight.Size = 210
+                dlight.DieTime = now + 0.08
             end
         end
     end)
