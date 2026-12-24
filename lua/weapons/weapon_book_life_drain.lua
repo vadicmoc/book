@@ -7,7 +7,7 @@ end
 SWEP.Base = "weapon_book_base"
 SWEP.PrintName = "Book of Life Drain"
 SWEP.Category = "Combat"
-SWEP.SubCategory = "Artifacts"
+SWEP.SubCategory = "Support"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
