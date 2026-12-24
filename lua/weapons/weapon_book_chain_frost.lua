@@ -2,8 +2,8 @@ if SERVER then AddCSLuaFile() end
 
 SWEP.Base = "weapon_book_base"
 SWEP.PrintName = "Book of Chain Frost"
-SWEP.Category = "Combat"
-SWEP.SubCategory = "Artifacts"
+SWEP.Category = "Library of the Banished"
+SWEP.SubCategory = "Combat"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
 SWEP.Purpose = "Launch a homing frost projectile that chains between enemies."
