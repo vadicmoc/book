@@ -2,7 +2,7 @@ if SERVER then AddCSLuaFile() end
 
 SWEP.Base = "weapon_book_base"
 SWEP.PrintName = "Book of Chain Frost"
-SWEP.Category = "Library of the Banished"
+SWEP.Category = "Combat"
 SWEP.SubCategory = "Artifacts"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
