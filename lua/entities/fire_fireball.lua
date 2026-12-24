@@ -1,6 +1,7 @@
 -- entities/fire_fireball.lua
 if SERVER then
     AddCSLuaFile()
+    util.AddNetworkString("Fireball_ImpactFX")
 end
 
 ENT.Type = "anim"
@@ -91,24 +92,76 @@ function ENT:Initialize()
     end
     self.Dir = self.Dir:GetNormalized()
 
-    if CLIENT then return end
+    if CLIENT then
+        self.FireEmitter = ParticleEmitter(self:GetPos())
+        self.NextFireParticle = 0
+        return
+    end
+
     self:EmitSound("ambient/fire/fireball_loop.wav", 75, 100)
+end
+
+function ENT:Draw()
+    self:DrawModel()
+
+    local pos = self:GetPos()
+    local pulse = 1 + math.sin(CurTime() * 18) * 0.12
+    render.SetMaterial(Material("sprites/light_glow02_add"))
+    render.DrawSprite(pos, 76 * pulse, 76 * pulse, Color(255, 95, 20, 230))
+    render.DrawSprite(pos, 48 * pulse, 48 * pulse, Color(255, 205, 70, 255))
+    render.DrawSprite(pos, 23 * pulse, 23 * pulse, Color(255, 250, 205, 255))
 end
 
 function ENT:Think()
     if CLIENT then
+        local pos = self:GetPos()
         local dlight = DynamicLight(self:EntIndex())
         if dlight then
-            dlight.pos = self:GetPos()
+            dlight.pos = pos
             dlight.r = 255
-            dlight.g = 120
-            dlight.b = 40
-            dlight.brightness = 4
-            dlight.Decay = 500
-            dlight.Size = 200
+            dlight.g = 105
+            dlight.b = 25
+            dlight.brightness = 5
+            dlight.Decay = 700
+            dlight.Size = 260
             dlight.DieTime = CurTime() + 0.1
         end
-        return
+
+        if IsValid(self.FireEmitter) and CurTime() >= (self.NextFireParticle or 0) then
+            self.NextFireParticle = CurTime() + 0.012
+            local back = self.Dir and -self.Dir or -self:GetForward()
+            local p = self.FireEmitter:Add("sprites/light_glow02_add", pos + VectorRand() * 5)
+            if p then
+                p:SetVelocity(back * math.Rand(70, 190) + VectorRand() * 65)
+                p:SetDieTime(math.Rand(0.18, 0.42))
+                p:SetStartAlpha(230)
+                p:SetEndAlpha(0)
+                p:SetStartSize(math.Rand(13, 25))
+                p:SetEndSize(0)
+                p:SetColor(255, math.random(75, 165), 25)
+                p:SetAirResistance(90)
+                p:SetGravity(Vector(0, 0, math.Rand(15, 65)))
+                p:SetCollide(false)
+            end
+
+            if math.random() < 0.7 then
+                local ember = self.FireEmitter:Add("effects/yellowflare", pos + back * math.Rand(5, 24) + VectorRand() * 7)
+                if ember then
+                    ember:SetVelocity(back * math.Rand(100, 260) + VectorRand() * 90)
+                    ember:SetDieTime(math.Rand(0.25, 0.65))
+                    ember:SetStartAlpha(255)
+                    ember:SetEndAlpha(0)
+                    ember:SetStartSize(math.Rand(3, 7))
+                    ember:SetEndSize(0)
+                    ember:SetColor(255, math.random(100, 190), 35)
+                    ember:SetAirResistance(35)
+                    ember:SetGravity(Vector(0, 0, -80))
+                end
+            end
+        end
+
+        self:NextThink(CurTime() + 0.01)
+        return true
     end
 
     if CurTime() > self.DieTime then
@@ -149,12 +202,22 @@ function ENT:Think()
     return true
 end
 
+function ENT:OnRemove()
+    if CLIENT and IsValid(self.FireEmitter) then
+        self.FireEmitter:Finish()
+    end
+end
+
 function ENT:Explode(directTarget)
     if self.Exploded then return end
     self.Exploded = true
 
     local pos   = self:GetPos()
     local owner = self.OwnerPlayer
+
+    net.Start("Fireball_ImpactFX")
+        net.WriteVector(pos)
+    net.Broadcast()
 
     SmokeBurst(pos, 1.5)
     SpawnSmoke(pos, 2, 120, Color(255, 100, 40), 35)
@@ -210,4 +273,48 @@ function ENT:Explode(directTarget)
     end
 
     self:Remove()
+end
+
+if CLIENT then
+    net.Receive("Fireball_ImpactFX", function()
+        local pos = net.ReadVector()
+        local emitter = ParticleEmitter(pos)
+        if not emitter then return end
+
+        for i = 1, 42 do
+            local angle = math.Rand(0, math.pi * 2)
+            local speed = math.Rand(100, 520)
+            local dir = Vector(math.cos(angle), math.sin(angle), math.Rand(-0.45, 1.1)):GetNormalized()
+            local particle = emitter:Add("sprites/light_glow02_add", pos + dir * 5)
+            if particle then
+                particle:SetVelocity(dir * speed)
+                particle:SetDieTime(math.Rand(0.35, 0.9))
+                particle:SetStartAlpha(255)
+                particle:SetEndAlpha(0)
+                particle:SetStartSize(math.Rand(12, 30))
+                particle:SetEndSize(0)
+                particle:SetColor(255, math.random(65, 155), math.random(10, 35))
+                particle:SetGravity(Vector(0, 0, -260))
+                particle:SetAirResistance(80)
+            end
+        end
+
+        for i = 1, 18 do
+            local dir = VectorRand():GetNormalized()
+            local spark = emitter:Add("effects/yellowflare", pos + dir * 8)
+            if spark then
+                spark:SetVelocity(dir * math.Rand(180, 650) + Vector(0, 0, 120))
+                spark:SetDieTime(math.Rand(0.25, 0.55))
+                spark:SetStartAlpha(255)
+                spark:SetEndAlpha(0)
+                spark:SetStartSize(math.Rand(3, 6))
+                spark:SetEndSize(0)
+                spark:SetColor(255, math.random(130, 210), 55)
+                spark:SetGravity(Vector(0, 0, -420))
+                spark:SetAirResistance(30)
+            end
+        end
+
+        emitter:Finish()
+    end)
 end
