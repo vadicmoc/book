@@ -794,6 +794,14 @@ if CLIENT then
     end)
 end
 
+function SWEP:Equip(ply)
+    if not SERVER or not IsValid(ply) or not ply:IsPlayer() then return end
+    if ply.LOTB_IceStaffManaGranted then return end
+
+    ply:GiveAmmo(24, "book_mana")
+    ply.LOTB_IceStaffManaGranted = true
+end
+
 function SWEP:Initialize()
     self:SetHoldType("melee2")
     self.Idle = 0
