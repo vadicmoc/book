@@ -67,6 +67,7 @@ function ENT:Initialize()
     self.BounceCount = 0
     self.NextSearch = 0
     self.NextParticle = 0
+    self.BounceDelay = 0.1
     self.DieTime = CurTime() + 45
     self:EmitSound("weapons/physcannon/energy_sing_explosion2.wav", 70, 145)
 end
@@ -139,6 +140,7 @@ function ENT:HitTarget(target)
         self.ChainTarget = nextTarget
         self.OrbitUntil = nil
         self.NextSearch = 0
+        self.NextBounce = CurTime() + self.BounceDelay
         return
     end
 
@@ -148,6 +150,7 @@ function ENT:HitTarget(target)
         self.OrbitUntil = CurTime() + self.OrbitDuration
         self.OrbitAngle = math.Rand(0, math.pi * 2)
         self.NextSearch = CurTime() + 0.1
+        self.NextBounce = nil
     else
         self:Remove()
     end
@@ -180,8 +183,18 @@ function ENT:Think()
         if IsValid(nextTarget) then
             self.ChainTarget = nextTarget
             self.OrbitUntil = nil
+            self.NextBounce = now + self.BounceDelay
             target = nextTarget
         end
+    end
+
+    -- Pause briefly after each hit before travelling to the next target.
+    if self.NextBounce then
+        if now < self.NextBounce then
+            self:NextThink(self.NextBounce)
+            return true
+        end
+        self.NextBounce = nil
     end
 
     local destination
