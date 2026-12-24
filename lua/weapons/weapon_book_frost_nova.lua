@@ -4,8 +4,8 @@ end
 
 SWEP.Base = "weapon_book_base"
 SWEP.PrintName = "Book of Frost Nova"
-SWEP.Category = "Combat"
-SWEP.SubCategory = "Artifacts"
+SWEP.Category = "Library of the Banished"
+SWEP.SubCategory = "Combat"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
