@@ -698,7 +698,7 @@ if CLIENT then
                 local angle = math.Rand(0, math.pi * 2)
                 local radius = math.Rand(95, 175)
                 local spawnPos = center + Vector(math.cos(angle) * radius, math.sin(angle) * radius, math.Rand(-20, 85))
-                local particle = emitter:Add(i % 2 == 0 and "effects/fire_cloud1" or "sprites/fire1", spawnPos)
+                local particle = emitter:Add(i % 2 == 0 and "effects/yellowflare" or "sprites/light_glow02_add", spawnPos)
                 if particle then
                     local toCenter = center - spawnPos
                     particle:SetVelocity(toCenter * math.Rand(1.8, 2.8) + Vector(0, 0, math.Rand(35, 90)))
