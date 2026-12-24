@@ -86,7 +86,7 @@ if SERVER then
                 RemoveBookEffect(owner, "chain_frost_cooldown")
             end
         end)
-        owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 110)
+       -- owner:EmitSound("ambient/levels/citadel/portal_beam_shoot5.wav", 75, 110)
     end
 else
     function SWEP:PrimaryAttack()
