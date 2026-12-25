@@ -194,7 +194,7 @@ if CLIENT then
         search:SetTall(30)
         search:SetPlaceholderText("Search book...")
 
-        local sheet = vgui.Create("DPropertySheet")
+        local sheet = vgui.Create("DPropertySheet", fr)
         sheet:Dock(FILL)
 
         local allButtons = {}
