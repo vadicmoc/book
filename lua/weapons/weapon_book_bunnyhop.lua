@@ -40,7 +40,7 @@ SWEP.LandRadius = 150
 SWEP.LandDamage = 35
 SWEP.ManaCost = 6
 SWEP.Primary.DefaultClip 	= 6
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not IsValid(ply) then return end
 	ApplyBookEffect(ply, "bunny", "Boom-y-Hoop", 10, Color(147, 231, 0,255))
     ply:EmitSound(self.ReadSound, 75, 100)
