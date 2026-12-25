@@ -208,7 +208,7 @@ hook.Add("OnNPCKilled", "BookDuelNPCDeath", function(npc)
 end)
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
     if ply.InDuel then return end
     if ply.DuelReady then return end
@@ -341,7 +341,7 @@ function SWEP:PrimaryAttack()
 
     ply.DuelNextUseTime = CurTime() + self.Cooldown
 
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 
     if GetConVar("lotb_mana_system"):GetBool() == true then
         ply:RemoveAmmo(self.ManaCost, self.AmmoType)
