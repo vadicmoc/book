@@ -310,7 +310,7 @@ function SWEP:ActivateGhost()
         end
     end
 
-    ply:EmitSound("doors/drawbridge_stop1.wav", 100, 80)
+    ply:EmitSound("weapons/knife_pull.ogg", 100, 80)
     ApplyBookEffect(ply, "darkartscd", "Dark Arts Cooldown", self.GhostCooldown, Color(70,70,70,255))
 
     -- Сохраняем именно эту запись эффекта: старый таймер не должен
@@ -380,7 +380,7 @@ function SWEP:DeactivateGhost(returnToStart)
     ply:SetColor(Color(255,255,255))
     ply:SetMaterial("")
     RemoveBookEffect(ply,"darkarts")
-    ply:EmitSound("ambient/levels/labs/teleport_postblast_thunder1.wav", 75, 200)
+    ply:EmitSound("weapons/knife_pull.ogg", 75, 200)
     if SERVER then
         if ply.GhostUsesDotaSpeed then
             if EQUIPMENT and EQUIPMENT.SetExternalSpeedMultiplier then
@@ -753,7 +753,7 @@ function SWEP:Think()
                 ent:TakeDamageInfo(dmg)
             end
 
-            ent:EmitSound("physics/metal/metal_sheet_impact_bullet2.wav", 100, 60)
+            ent:EmitSound("weapons/tooth_and_nail_0" .. math.random(1, 3) .. ".ogg", 100, 60)
 
             ply.GhostVictims[ent] = true
 
