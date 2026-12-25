@@ -17,6 +17,8 @@ function ENT:Initialize()
 
     self:SetHealth(64)
 
+    self:EmitSound("weapons/freeze" .. math.random(1, 3) .. ".ogg", 90, math.random(95, 105))
+
     self.DieTime = CurTime() + 4
 end
 
@@ -60,7 +62,7 @@ function ENT:Shatter()
         end
     end
 
-    self:EmitSound("physics/glass/glass_largesheet_break1.wav", 100, 120)
+    self:EmitSound("weapons/freeze_shatter" .. math.random(1, 3) .. ".ogg", 100, math.random(95, 105))
     self:Remove()
 end
 
