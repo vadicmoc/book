@@ -166,7 +166,7 @@ end)
 
     end
 	
-	ply:EmitSound("weapons/skeleton_lmao.wav", 75, 80)
+	ply:EmitSound("weapons/weapons/skeleton_lmao.ogg", 75, 80)
 --	ApplyBookEffect(ply, "bonersTar", "Skeleton Tar-Bombers Summoned", 25, Color(200,220,220,255))
 	ApplyBookEffect(ply, "bonerscdTar", "Skeleton Tar-Bombers Cooldown", 25, Color(160,180,180,255))
 	timer.Simple(25,function()

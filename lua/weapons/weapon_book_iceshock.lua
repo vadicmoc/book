@@ -157,7 +157,7 @@ function SWEP:CreateIceStatue(victim, owner)
     if owner.IceStatueCount == 8 then
         timer.Simple(1.5, function()
             if IsValid(owner) then
-                owner:EmitSound("weapons/snd_ominous.wav", 100, 100)
+                owner:EmitSound("weapons/snd_ominous.ogg", 100, 100)
             end
         end)
     end

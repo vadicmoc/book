@@ -33,7 +33,7 @@ if CLIENT then
 	    local ply = self:GetOwner()
         if self.Owner:KeyPressed(IN_ATTACK) or self.Owner:KeyPressed(IN_ATTACK2) then
             self:OpenBookGUI()
-			ply:EmitSound("weapons/page.wav", 75, 100)
+			ply:EmitSound("weapons/page.ogg", 75, 100)
         end
     end
 end
@@ -122,7 +122,7 @@ if CLIENT then
         close:SetFont("DermaDefaultBold")
         close:SetTextColor(Color(240, 200, 200))
         close.DoClick = function()
-            surface.PlaySound("weapons/page.wav")
+            surface.PlaySound("weapons/page.ogg")
             frame:Remove()
         end
 
@@ -243,11 +243,11 @@ if CLIENT then
                 btn.DoClick = function()
                     SelectChapter(i)
                     SetPage(sec.page)
-                    surface.PlaySound("weapons/page.wav")
+                    surface.PlaySound("weapons/page.ogg")
                 end
             else
                 btn.DoClick = function()
-                    surface.PlaySound("weapons/page.wav")
+                    surface.PlaySound("weapons/page.ogg")
                     SetPage("This chapter remains sealed to you.\n\nThe Banished do not reveal their secrets to the uninitiated.")
                 end
             end

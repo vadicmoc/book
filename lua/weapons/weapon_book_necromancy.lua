@@ -157,7 +157,7 @@ end)
 
     end
 	
-	ply:EmitSound("weapons/skeleton_lmao.wav", 75, 90)
+	ply:EmitSound("weapons/skeleton_lmao.ogg", 75, 90)
 --	ApplyBookEffect(ply, "boners", "Skeleton Shamblers Summoned", 60, Color(200,220,220,255))
 	ApplyBookEffect(ply, "bonerscd", "Skeleton Shamblers Cooldown", 25, Color(160,180,180,255))
 	timer.Simple(25,function()

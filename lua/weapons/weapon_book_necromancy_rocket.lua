@@ -154,7 +154,7 @@ end)
 
     end
 	
-	ply:EmitSound("weapons/skeleton_lmao.wav", 75, 60)
+	ply:EmitSound("weapons/weapons/skeleton_lmao.ogg", 75, 60)
 --	ApplyBookEffect(ply, "bonersBehe", "Behemoth's Skeleton Summoned", 35, Color(200,220,220,255))
 	ApplyBookEffect(ply, "bonerscdBehe", "Behemoth's Skeleton Cooldown", 35, Color(160,180,180,255))
 	timer.Simple(35,function()

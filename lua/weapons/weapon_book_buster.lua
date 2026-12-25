@@ -220,8 +220,8 @@ local tp = math.Round(Lerp(normalized, 4, 24))
     self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
     if SERVER then
 		if accuracy >= 90 then
-    ply:EmitSound("weapons/buster/snd_criticalswing.wav", 100, 100) 
-else  	        ply:EmitSound("weapons/buster/snd_laz_c.wav",100,100) end
+    ply:EmitSound("weapons/buster/snd_criticalswing.ogg", 100, 100) 
+else  	        ply:EmitSound("weapons/buster/snd_laz_c.ogg",100,100) end
 
         local hitCount = self:DoSimpleSlash()
 
@@ -401,9 +401,9 @@ function SWEP:SecondaryAttack()
     self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
 
     if self.RedBuster then
-        ply:EmitSound("weapons/buster/snd_scytheburst.wav", 100, 100)
+        ply:EmitSound("weapons/buster/snd_scytheburst.ogg", 100, 100)
     else
-        ply:EmitSound("weapons/buster/snd_rudebuster_swing.wav", 100, 100)
+        ply:EmitSound("weapons/buster/snd_rudebuster_swing.ogg", 100, 100)
     end
 
     local ent = ents.Create(self.RedBuster and "ent_red_buster" or "ent_rude_buster")
@@ -429,7 +429,7 @@ function SWEP:SecondaryAttack()
         if self.BusterUses >= 5 then
             self.RedBuster = true
 			self:SetNWBool("RedBuster", true)
-            ply:EmitSound("weapons/buster/snd_creepyjingle.wav", 100, 100)
+            ply:EmitSound("weapons/buster/snd_creepyjingle.ogg", 100, 100)
 self.PerfectWidth = 0.2        -- размер идеальной зоны 
 
 self.MinDamageMul = 0.6
@@ -623,7 +623,7 @@ self:SetWeaponHoldType( self.HoldType )
 self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 self.Idle = 0
 self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()
-    self:EmitSound("weapons/buster/snd_weaponpull.wav", 75, 100) 
+    self:EmitSound("weapons/buster/snd_weaponpull.ogg", 75, 100) 
 
 return true
 end
@@ -647,7 +647,7 @@ if SERVER then
         if ct < lastSound[ply] then return end
         lastSound[ply] = ct + 0.01
 
-        ply:EmitSound("weapons/buster/snd_hurt1.wav", 100, 100)
+        ply:EmitSound("weapons/buster/snd_hurt1.ogg", 100, 100)
     end)
 end
 
@@ -678,7 +678,7 @@ local overhealMult = 1 + (level / 15) * 0.5
 ply:SetHealth(math.min(ply:Health() + heal, maxHP * overhealMult))
 
         self:LevelHeal()
-			        ply:EmitSound("weapons/buster/snd_spellcast.wav")
+			        ply:EmitSound("weapons/buster/snd_spellcast.ogg")
 			    ply:SetAnimation(PLAYER_ATTACK1)
     self:SendWeaponAnim(ACT_VM_DRAW)
 
@@ -716,7 +716,7 @@ ply:SetHealth(math.min(ply:Health() + heal, maxHP * overhealMult))
     ))
     self.Idle = 0
     self.IdleTimer = CurTime() + self.Owner:GetViewModel():SequenceDuration()	
-	        ply:EmitSound("weapons/buster/snd_spellcast.wav")
+	        ply:EmitSound("weapons/buster/snd_spellcast.ogg")
 
     local phys = ent:GetPhysicsObject()
     if IsValid(phys) then
