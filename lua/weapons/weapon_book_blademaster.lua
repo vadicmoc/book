@@ -141,28 +141,28 @@ SWEP.DirectionalSwingColor = Color(255, 190, 45, 245)
 SWEP.VoiceCooldown = 5
 
 SWEP.DrawLines = {
-    "weapons/dr1.wav",
-    "weapons/dr2.wav",
-    "weapons/dr3.wav",
-    "weapons/dr4.wav"
+    "weapons/dr1.ogg",
+    "weapons/dr2.ogg",
+    "weapons/dr3.ogg",
+    "weapons/dr4.ogg"
 }
 
 SWEP.CritLines = {
-    "weapons/cr1.wav",
-    "weapons/cr2.wav",
-    "weapons/cr3.wav",
-    "weapons/cr4.wav",
-    "weapons/cr5.wav"
+    "weapons/cr1.ogg",
+    "weapons/cr2.ogg",
+    "weapons/cr3.ogg",
+    "weapons/cr4.ogg",
+    "weapons/cr5.ogg"
 }
 
 SWEP.KillLines = {
-    "weapons/k1.wav",
-    "weapons/k2.wav",
-    "weapons/k3.wav",
-    "weapons/k4.wav",
-    "weapons/k5.wav",
-    "weapons/k6.wav",
-    "weapons/k7.wav",
+    "weapons/k1.ogg",
+    "weapons/k2.ogg",
+    "weapons/k3.ogg",
+    "weapons/k4.ogg",
+    "weapons/k5.ogg",
+    "weapons/k6.ogg",
+    "weapons/k7.ogg",
 }
 
 function SWEP:PlayVoiceLine(lines)
@@ -426,7 +426,7 @@ function SWEP:ActivateAbility(ply)
     local duration = self.AbilityDuration or 5
     self:SetSmokeSlicerInvisible(true)
     ply.SmokeSlicerEndTime = CurTime() + self.AbilityDuration
-    ply:EmitSound("weapons/windwalk.wav", 100, 100)
+    ply:EmitSound("weapons/windwalk.ogg", 100, 100)
 
     -- Use Book Dota's external speed bridge when available; otherwise keep
     -- the standalone addon's original direct WalkSpeed/RunSpeed behavior.
@@ -577,7 +577,7 @@ function SWEP:SummonSkeletons()
     ply:GodEnable()
     ply:Freeze(true)
     ApplyBookEffect(ply, "dsp", "Dispersion...", 1, Color(190,210,210,255))
-    ply:EmitSound("weapons/mirrorimage.wav", 100, 100)
+    ply:EmitSound("weapons/mirrorimage.ogg", 100, 100)
 
     local effect = EffectData()
     effect:SetEntity(ply)
@@ -666,12 +666,12 @@ function SWEP:SummonSkeletons()
         end
 
         ApplyBookEffect(ply, "illusion", "Mirror Image", self.SkeletonLifetime, Color(200,220,220,255))
-        ply:EmitSound("weapons/mirrorimagedeath.wav", 100, 100)
+        ply:EmitSound("weapons/mirrorimagedeath.ogg", 100, 100)
     end)
 
     timer.Simple(2.5, function()
         if IsValid(ply) then
-            ply:StopSound("weapons/mirrorimagedeath.wav")
+            ply:StopSound("weapons/mirrorimagedeath.ogg")
         end
     end)
 
