@@ -848,12 +848,22 @@ function ApplyBookEffect(ply, id, name, duration, color)
 
     ply.ActiveBookEffects = ply.ActiveBookEffects or {}
 
-    ply.ActiveBookEffects[id] = {
+    local effect = {
         name = name,
         endTime = CurTime() + duration,
         duration = duration,
         color = color
     }
+    ply.ActiveBookEffects[id] = effect
+
+    -- Positive durations expire automatically; zero and negative durations are passive.
+    if duration > 0 then
+        timer.Simple(duration, function()
+            if not IsValid(ply) or not ply.ActiveBookEffects then return end
+            if ply.ActiveBookEffects[id] ~= effect then return end
+            RemoveBookEffect(ply, id)
+        end)
+    end
 
     if IsValid(ply) then
         net.Start("BookEffectUpdate")
