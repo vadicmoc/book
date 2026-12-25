@@ -107,14 +107,17 @@ function SWEP:PrimaryAttack()
         local cls = ent:GetClass()
         if BLOCKED_CLASSES[cls] then continue end
 
-        -- Бьём: игроков, NPC и NextBot (крипы BookDota — это NextBot)
-        if not (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) then continue end
+        -- Бьём игроков, NPC и крипов BookDota.
+        local isCreep = ent.CreepClass ~= nil
+        if not (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or isCreep) then continue end
         if not ent.TakeDamageInfo then continue end
 
         local dir = (ent:WorldSpaceCenter() - pos):GetNormalized()
         if dir:Dot(forward) < 0.5 then continue end
 
-        local dmgAmount = math.random(24, 50)
+        local powerTier = math.Clamp(tonumber(ply.LOTB_IceShockPowerTier) or 0, 0, 2)
+        local damageMultiplier = 0.8 * (1 + powerTier * 0.14)
+        local dmgAmount = math.random(24, 50) * damageMultiplier
 
         local dmg = DamageInfo()
         dmg:SetDamage(dmgAmount)
@@ -126,10 +129,37 @@ function SWEP:PrimaryAttack()
         local hpBefore = ent:Health()
 
         ent:TakeDamageInfo(dmg)
-AddIceDamageFromDamageInfo(ent, dmg)
+        AddIceDamageFromDamageInfo(ent, dmg)
         if hpBefore > 0 and IsValid(ent) and ent:Health() <= 0 then
+            self:RegisterIceShockKill(ply)
             self:CreateIceStatue(ent, ply)
         end
+    end
+end
+
+function SWEP:RegisterIceShockKill(owner)
+    if not IsValid(owner) then return end
+
+    owner.LOTB_IceShockKills = (owner.LOTB_IceShockKills or 0) + 1
+    owner.IceStatueCount = owner.LOTB_IceShockKills
+
+    local kills = owner.LOTB_IceShockKills
+    if kills == 10 then
+        owner.LOTB_IceShockPowerTier = 1
+        owner:ChatPrint("You became stronger.")
+        timer.Simple(1.5, function()
+            if IsValid(owner) then
+                owner:EmitSound("weapons/snd_ominous.ogg", 100, 100)
+            end
+        end)
+    elseif kills == 20 then
+        owner.LOTB_IceShockPowerTier = 2
+        owner:ChatPrint("You became stronger.")
+        timer.Simple(1.5, function()
+            if IsValid(owner) then
+                owner:EmitSound("weapons/ominous_worse.ogg", 100, 100)
+            end
+        end)
     end
 end
 
@@ -151,24 +181,7 @@ function SWEP:CreateIceStatue(victim, owner)
         statue:SetCycle(victim:GetCycle())
     end
 	
-    owner.IceStatueCount = owner.IceStatueCount or 0
-    owner.IceStatueCount = owner.IceStatueCount + 1
 
-    if owner.IceStatueCount == 8 then
-        timer.Simple(1.5, function()
-            if IsValid(owner) then
-                owner:EmitSound("weapons/snd_ominous.ogg", 100, 100)
-            end
-        end)
-    end
-
-    if owner.IceStatueCount == 16 then
-        timer.Simple(1.5, function()
-            if IsValid(owner) then
-                owner:EmitSound("weapons/ominous_worse.ogg", 100, 100)
-            end
-        end)
-    end
 end
 
 if CLIENT then
