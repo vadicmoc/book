@@ -49,7 +49,7 @@ SWEP.SkullCount = 3
 SWEP.DamageOnUse = 3
 SWEP.ReadSound = "vo/ravenholm/madlaugh01.wav" 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not IsValid(ply) then return end
 	if not SERVER then return end
 
