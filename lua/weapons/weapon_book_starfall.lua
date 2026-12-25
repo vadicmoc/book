@@ -182,11 +182,11 @@ if SERVER then
         -- so the strike remains reliable even if the visual prop fails to collide.
         local star = ents.Create("prop_dynamic")
         if IsValid(star) then
-            star:SetModel("models/props_junk/flare.mdl")
+            star:SetModel("models/balloons/balloon_star.mdl")
             star:SetPos(spawnPos)
             star:SetAngles(Angle(90, 0, 0))
             star:SetMaterial("models/shiny")
-            star:SetColor(Color(255, 220, 100))
+            star:SetColor(Color(255, 215, 0))
             star:SetRenderMode(RENDERMODE_TRANSALPHA)
             star:Spawn()
 
@@ -222,7 +222,7 @@ if SERVER then
             util.Effect("cball_explode", effect, true, true)
             util.Effect("ManhackSparks", effect, true, true)
 
-            target:EmitSound("ambient/explosions/explode_4.wav", 85, math.random(115, 130))
+            target:EmitSound("weapons/light_bolt_0" .. math.random(1, 4) .. ".ogg", 85, math.random(115, 130))
             DealStarDamage(owner, weapon, target, damage)
 
             if IsValid(star) then star:Remove() end
