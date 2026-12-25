@@ -96,7 +96,7 @@ function SWEP:PrimaryAttack()
 
                 local dmg = DamageInfo()
                 local powerTier = math.Clamp(tonumber(ply.LOTB_IceShockPowerTier) or 0, 0, 2)
-                local damagePerTick = powerTier == 2 and 100 or (powerTier == 1 and 20 or 10)
+                local damagePerTick = powerTier == 2 and 100 or (powerTier == 1 and 3 or 1)
                 dmg:SetDamage(damagePerTick)
                 dmg:SetAttacker(ply)
                 dmg:SetInflictor(self)
