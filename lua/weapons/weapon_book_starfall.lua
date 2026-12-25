@@ -222,7 +222,7 @@ if SERVER then
             util.Effect("cball_explode", effect, true, true)
             util.Effect("ManhackSparks", effect, true, true)
 
-            target:EmitSound("weapons/light_bolt_0" .. math.random(1, 4) .. ".ogg", 85, math.random(115, 130))
+            target:EmitSound("weapons/light_bolt_0" .. math.random(2, 4) .. ".ogg", 85, math.random(115, 130))
             DealStarDamage(owner, weapon, target, damage)
 
             if IsValid(star) then star:Remove() end
