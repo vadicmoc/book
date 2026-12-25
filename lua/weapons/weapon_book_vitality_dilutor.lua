@@ -44,7 +44,7 @@ SWEP.HoTDuration = 7
 
 SWEP.ReadSound = "ambient/levels/citadel/portal_beam_shoot5.wav"
 
-function SWEP:ApplyEffect(ply, target)
+function SWEP:ApplyBookAbilityEffect(ply, target)
     if not SERVER or not IsValid(ply) or not IsValid(target) then return end
 if GetConVar("lotb_mana_system"):GetBool() == true then
     if ply:GetAmmoCount(self.AmmoType) < self.ManaCost then
@@ -110,7 +110,7 @@ end
 function SWEP:PrimaryAttack()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
-    self:ApplyEffect(ply, ply)
+    self:ApplyBookAbilityEffect(ply, ply)
 end
 
 function SWEP:SecondaryAttack()
@@ -125,5 +125,5 @@ function SWEP:SecondaryAttack()
         return
     end
 
-    self:ApplyEffect(ply, target)
+    self:ApplyBookAbilityEffect(ply, target)
 end
