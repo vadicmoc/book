@@ -33,7 +33,7 @@ if CLIENT then
         if CurTime() < (self.NextOpenTime or 0) then return end
         self.NextOpenTime = CurTime() + 0.5
         self:OpenBookGUI()
-        ply:EmitSound("weapons/page.wav", 75, 100)
+        ply:EmitSound("weapons/page.ogg", 75, 100)
     end
 end
 
@@ -123,7 +123,7 @@ A word of caution: the Glimmer does not hide sound, nor footprints, nor the keen
         close:SetFont("DermaDefaultBold")
         close:SetTextColor(Color(225, 200, 240))
         close.DoClick = function()
-            surface.PlaySound("weapons/page.wav")
+            surface.PlaySound("weapons/page.ogg")
             frame:Remove()
         end
 
@@ -246,11 +246,11 @@ contentEntry:SetHighlightColor(Color(85, 40, 115, 120))
                 btn.DoClick = function()
                     SelectChapter(i)
                     SetPage(sec.page)
-                    surface.PlaySound("weapons/page.wav")
+                    surface.PlaySound("weapons/page.ogg")
                 end
             else
                 btn.DoClick = function()
-                    surface.PlaySound("weapons/page.wav")
+                    surface.PlaySound("weapons/page.ogg")
                     SetPage("This chapter remains sealed to you.\n\nThe Banished do not reveal their secrets to the uninitiated.")
                 end
             end
