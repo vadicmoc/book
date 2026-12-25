@@ -132,7 +132,7 @@ local function AddMirrorStack(ply)
 end
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
 
     ply:EmitSound(self.ReadSound, 75, 100)
@@ -234,7 +234,7 @@ function SWEP:PrimaryAttack()
 	if GetConVar("lotb_mana_system"):GetBool() == true then
 	 ply:RemoveAmmo(self.ManaCost, self.AmmoType)
 end
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 	ply:EmitSound("ambience/wind1.wav",20,150)
 	
 	
