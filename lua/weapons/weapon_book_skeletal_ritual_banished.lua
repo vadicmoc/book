@@ -63,7 +63,7 @@ if SERVER then
 end
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
 
 	if GetConVar("lotb_mana_system"):GetBool() == true then
@@ -117,5 +117,5 @@ function SWEP:PrimaryAttack()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 end
