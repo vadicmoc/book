@@ -30,7 +30,7 @@ SWEP.PrintName = "Book of Demonic Transfusion"
 SWEP.Category = "Library of the Banished"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
-SWEP.Purpose 			= "Activate to transmute 42 health into 16 mana and 32 armor. Can't kill yourself with this ability."
+SWEP.Purpose 			= "Activate to transmute 42 health into 16 mana, 16 armor, and 16 Blood Leech."
 
 
 SWEP.SubCategory = "Support"
@@ -38,7 +38,8 @@ SWEP.Primary.DefaultClip 	= 1
 
 SWEP.HealthCost = 42
 SWEP.ManaGain   = 16
-SWEP.ArmorGain  = 32
+SWEP.ArmorGain  = 16
+SWEP.LeechGain  = 16
 SWEP.ManaCost  = -6
 
 SWEP.ReadSound  = "ambient/levels/labs/teleport_preblast_suckin1.wav"
@@ -69,6 +70,16 @@ local armor = ply:Armor()
 
 if armor < 100 then
     ply:SetArmor(math.min(armor + self.ArmorGain, 100))
+end
+
+if self.LeechGain > 0 then
+    if AddBloodLeech then
+        AddBloodLeech(ply, self.LeechGain)
+    else
+        local current = ply:GetNWFloat("BloodLeech", 0)
+        local maximum = BLOOD_LEECH_MAX or 50
+        ply:SetNWFloat("BloodLeech", math.min(current + self.LeechGain, maximum))
+    end
 end
 end
 
