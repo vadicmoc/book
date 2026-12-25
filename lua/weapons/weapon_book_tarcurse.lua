@@ -47,7 +47,7 @@ SWEP.Duration = 12
 SWEP.ReadSound = "ambient/levels/labs/electric_explosion1.wav"
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
 
     local duration = 13 
@@ -167,5 +167,5 @@ function SWEP:PrimaryAttack()
 
     ply:RemoveAmmo(self.ManaCost, self.AmmoType)
 	end
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 end
