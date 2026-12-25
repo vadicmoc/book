@@ -50,7 +50,7 @@ local BALL_SPEED = 820
 local activeBalls = {}
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER then return end
     if not IsValid(ply) then return end
     ply:EmitSound(self.ReadSound, 75, 100)
