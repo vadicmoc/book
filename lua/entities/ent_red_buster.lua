@@ -92,7 +92,7 @@ function ENT:Explode()
     local owner = self.Owner
     local wep = IsValid(owner) and owner:GetActiveWeapon() or nil
 
-    self:EmitSound("weapons/buster/snd_rudebuster_hit.wav", 150, 75)
+    self:EmitSound("weapons/buster/snd_rudebuster_hit.ogg", 150, 75)
 
     for _, ent in ipairs(ents.FindInSphere(pos, 200)) do
         if not IsValid(ent) or ent == owner then continue end
