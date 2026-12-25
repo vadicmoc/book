@@ -60,10 +60,10 @@ function SWEP:PrimaryAttack()
         return
     end
 end
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 end
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not IsValid(ply) then return end
 	
     if CurTime() < (self.NextUseTime or 0) then return end
