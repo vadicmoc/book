@@ -31,6 +31,12 @@ end
 self:CollisionRulesChanged()
     self:SetUseType(SIMPLE_USE)
     self:SetHealth(50)
+
+    timer.Simple(30, function()
+        if IsValid(self) then
+            self:Remove()
+        end
+    end)
 end
 
 function ENT:OnTakeDamage(dmg)
