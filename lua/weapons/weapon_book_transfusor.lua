@@ -30,7 +30,7 @@ SWEP.PrintName = "Book of Demonic Transfusion"
 SWEP.Category = "Library of the Banished"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
-SWEP.Purpose 			= "Activate to transmute 42 health into 16 mana, 16 armor, and 16 Blood Leech."
+SWEP.Purpose 			= "Activate to transmute 42 health into 16 mana, 18 armor, and 24 Blood Leech."
 
 
 SWEP.SubCategory = "Support"
@@ -38,8 +38,8 @@ SWEP.Primary.DefaultClip 	= 1
 
 SWEP.HealthCost = 42
 SWEP.ManaGain   = 16
-SWEP.ArmorGain  = 16
-SWEP.LeechGain  = 16
+SWEP.ArmorGain  = 18
+SWEP.LeechGain  = 24
 SWEP.ManaCost  = -6
 
 SWEP.ReadSound  = "ambient/levels/labs/teleport_preblast_suckin1.wav"
