@@ -886,8 +886,8 @@ if GetConVar("lotb_mana_system"):GetBool() == true then
 
     ply:RemoveAmmo(self.ManaCost, self.Primary.Ammo)
 end
-    if self.ApplyEffect then
-        self:ApplyEffect(ply)
+    if self.ApplyBookAbilityEffect then
+        self:ApplyBookAbilityEffect(ply)
     end
 
     self:SetNextPrimaryFire(CurTime() + 0.5)
