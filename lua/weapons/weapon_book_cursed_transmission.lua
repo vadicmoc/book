@@ -149,7 +149,7 @@ end
 end
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
 	
     ply:EmitSound(self.ReadSound, 75, 75)
@@ -200,7 +200,7 @@ function SWEP:PrimaryAttack()
     end
 	end
 	self.NextUseTime = CurTime() + self.Cooldown
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 	    if GetConVar("lotb_mana_system"):GetBool() == true then
 
 	ply:RemoveAmmo(self.ManaCost, self.AmmoType)
