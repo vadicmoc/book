@@ -31,7 +31,7 @@ SWEP.ReadSound = "ambient/levels/citadel/weapon_disintegrate1.wav"
 SWEP.ReturnDelay = 5
 SWEP.ManaCost = 3
 SWEP.Primary.DefaultClip 	= 3
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
  if not SERVER then return end
     if not IsValid(ply) then return end
 
