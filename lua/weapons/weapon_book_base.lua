@@ -829,7 +829,10 @@ function SWEP:Reload()
    if SERVER then
     OpenBookMenu(self:GetOwner())
 end
-self.Owner:EmitSound("weapons/misc2.ogg",100,100)
+local switcher = GetConVar("lotb_book_switcher")
+if switcher and switcher:GetBool() then
+    self.Owner:EmitSound("weapons/misc2.ogg",100,100)
+end
 end
 
 
