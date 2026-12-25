@@ -61,4 +61,38 @@ if SERVER then
         ply.ActiveBookEffects = {}
         SendEffectsToPlayer(ply)
     end
+
+    -- Fallback expiration: removes timed effects even if their creator
+    -- forgot to call RemoveBookEffect when the duration runs out.
+    local nextExpirationCheck = 0
+
+    hook.Add("Think", "LOTB_AutoExpireBookEffects", function()
+        if CurTime() < nextExpirationCheck then return end
+        nextExpirationCheck = CurTime() + 0.1
+
+        for _, ply in ipairs(player.GetAll()) do
+            local effects = IsValid(ply) and ply.ActiveBookEffects
+            if not effects then continue end
+
+            local changed = false
+            local now = CurTime()
+
+            for id, data in pairs(effects) do
+                if istable(data) then
+                    local duration = tonumber(data.duration) or 0
+                    local endTime = tonumber(data.endTime) or 0
+
+                    -- Zero/negative durations are passive and must remain.
+                    if duration > 0 and endTime > 0 and now >= endTime then
+                        effects[id] = nil
+                        changed = true
+                    end
+                end
+            end
+
+            if changed then
+                SendEffectsToPlayer(ply)
+            end
+        end
+    end)
 end
