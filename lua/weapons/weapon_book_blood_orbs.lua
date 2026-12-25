@@ -174,11 +174,28 @@ function SWEP:SecondaryAttack()
     self:SetNextSecondaryFire(CurTime() + 0.5)
 end
 
+local function StopBloodOrbBleeding(target)
+    if not IsValid(target) then return end
+
+    local timers = target.LOTB_BloodOrbBleedTimers
+    if not timers then return end
+
+    for timerID, hudID in pairs(timers) do
+        timer.Remove(timerID)
+        RemoveBookEffect(target, hudID)
+    end
+
+    target.LOTB_BloodOrbBleedTimers = nil
+end
+
 function ApplyBleeding(target, attacker)
     if not IsValid(target) then return end
 
     local stackID = "bleed_" .. target:EntIndex() .. "_" .. CurTime()
     local hudID   = "bleed_" .. stackID
+
+    target.LOTB_BloodOrbBleedTimers = target.LOTB_BloodOrbBleedTimers or {}
+    target.LOTB_BloodOrbBleedTimers[stackID] = hudID
 
     if target:IsPlayer() then
         ApplyBookEffect(
@@ -196,12 +213,23 @@ function ApplyBleeding(target, attacker)
             return
         end
 
+        if (target:IsPlayer() and not target:Alive()) or target:Health() <= 0 then
+            StopBloodOrbBleeding(target)
+            return
+        end
+
         local dmg = DamageInfo()
         dmg:SetDamage(2)
         dmg:SetAttacker(IsValid(attacker) and attacker or target)
         dmg:SetDamageType(DMG_GENERIC)
         if LOTB_SetDamageType then LOTB_SetDamageType(dmg, LOTB_DAMAGE_TYPES.MAGICAL) end
         target:TakeDamageInfo(dmg)
+
+        if not IsValid(target) or (target:IsPlayer() and not target:Alive()) or target:Health() <= 0 then
+            StopBloodOrbBleeding(target)
+            return
+        end
+
 		    target:EmitSound("foley/eli_hand_pat.wav", 100, 120)
 	 AddBloodLeechFromDamage(
                     attacker,
@@ -216,7 +244,17 @@ function ApplyBleeding(target, attacker)
     end)
 end
 
+hook.Add("PlayerDeath", "BloodOrbBleedingCleanupOnDeath", function(ply)
+    StopBloodOrbBleeding(ply)
+end)
+
+hook.Add("OnNPCKilled", "BloodOrbBleedingCleanupOnNPCDeath", function(npc)
+    StopBloodOrbBleeding(npc)
+end)
+
 hook.Add("PlayerDeath", "BloodOrbCleanupOnDeath", function(ply)
+    StopBloodOrbBleeding(ply)
+
     local wep = ply:GetActiveWeapon()
     if IsValid(wep) and wep.BloodOrbs then
         for _, orb in ipairs(wep.BloodOrbs) do
