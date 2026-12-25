@@ -173,7 +173,7 @@ end)
 
     end
 	
-	ply:EmitSound("weapons/skeleton_lmao.wav", 75, 120)
+	ply:EmitSound("weapons/skeleton_lmao.ogg", 75, 120)
 	--ApplyBookEffect(ply, "bonersR", "Skeleton Rangers Summoned", 30, Color(200,220,220,255))
 	ApplyBookEffect(ply, "bonerscdR", "Skeleton Rangers Cooldown", 30, Color(160,180,180,255))
 	timer.Simple(30,function()
