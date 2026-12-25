@@ -87,7 +87,7 @@ local function ExplodeBall(ball)
 end
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
     ply:EmitSound(self.ReadSound, 75, 100)
     ApplyBookEffect(ply, "ipecac", "Ipecac Incoming...", DELAY, Color(120, 120, 120))
