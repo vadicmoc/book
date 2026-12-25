@@ -131,7 +131,7 @@ hook.Add("PlayerDeath", "BookBloodMomentumPlayer", function(victim, _, attacker)
 end)
 
 
-function SWEP:ApplyEffect(ply)
+function SWEP:ApplyBookAbilityEffect(ply)
     if not SERVER or not IsValid(ply) then return end
     if ply:Health() <= HEALTH_COST then return end
     if ply._BloodMomentumActive then return end
@@ -233,5 +233,5 @@ if GetConVar("lotb_mana_system"):GetBool() == true then
 end
 		ply:EmitSound("npc/zombie_poison/pz_alert1.wav",100,85)
 
-    self:ApplyEffect(ply)
+    self:ApplyBookAbilityEffect(ply)
 end
